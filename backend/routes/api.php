@@ -61,7 +61,7 @@ Route::name('api.')->group(function () {
             Route::post('inscription', 'inscription')->middleware('throttle:20,1,inscription')->name('inscription');
             Route::post('connexion', 'connexion')->middleware('throttle:connexion')->name('connexion');
             Route::post('deconnexion', 'deconnexion')->name('deconnexion');
-            Route::post('github', 'github')->middleware('throttle:connexion')->name('github'); // hors contrat : docs/ecarts-au-contrat.md
+
         });
 
         // Ouvert aux visiteurs ; un membre est reconnu s'il envoie son jeton.

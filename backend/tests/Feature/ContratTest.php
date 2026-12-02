@@ -13,10 +13,11 @@ use Tests\ContratApi;
 /** Les routes du contrat pas encore écrites. Cette liste ne peut que raccourcir : voir le premier test. */
 const A_VENIR = [];
 
-/** Nos routes en plus du contrat, chacune avec sa raison. */
-const HORS_CONTRAT = [
-    'POST /app/auth/github', // connexion GitHub, choix de notre bibliothèque : code à usage unique contre un jeton
-];
+/**
+ * Nos routes en plus du contrat, chacune avec sa raison. Aucune : la connexion GitHub remet le jeton au front
+ * dans le fragment de l'adresse, sans route à elle.
+ */
+const HORS_CONTRAT = [];
 
 /**
  * Nos routes sous /api/v1, écrites comme dans le contrat mais sans le nom des paramètres : {collection} chez
