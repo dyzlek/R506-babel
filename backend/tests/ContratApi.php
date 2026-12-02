@@ -103,10 +103,12 @@ final class ContratApi
             self::RACINE.'#/reponses/'.$this->cle($nom, $statut),
         );
 
-        Assert::assertTrue($resultat->isValid(), "$nom ($statut) : la réponse s'écarte du contrat.\n".($resultat->isValid() ? '' : json_encode(
+        // En cas d'écart, le message dit lequel : quel champ, et ce que le contrat attendait.
+        $ecarts = $resultat->isValid() ? '' : json_encode(
             (new ErrorFormatter)->format($resultat->error()),
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
-        )));
+        );
+        Assert::assertTrue($resultat->isValid(), "$nom ($statut) : la réponse s'écarte du contrat.\n$ecarts");
     }
 
     /** Le schéma du corps JSON d'une réponse du contrat, ou null si elle n'a pas de corps. */
