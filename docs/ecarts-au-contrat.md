@@ -1,28 +1,19 @@
 # Écarts assumés au contrat d'API commun
 
-Le contrat v1.1.0 ([`contrat/openapi.yaml`](contrat/openapi.yaml)) fait foi. Notre bibliothèque en écrit **les 55 routes**, et les tests comparent chaque réponse au contrat (`backend/tests/ContratApi.php`). Ce fichier liste tout ce qui va **au-delà**, avec la raison. Rien ici ne change une route ou une réponse du contrat.
+Le contrat v1.1.0 ([`contrat/openapi.yaml`](contrat/openapi.yaml)) fait foi. Notre bibliothèque en écrit **les 55 routes**, et les tests comparent chaque réponse au contrat (`backend/tests/ContratApi.php`). Ce fichier dit ce qui se trouve **à côté** de l'API, avec la raison. Rien ici ne change une route ou une réponse du contrat.
 
-## `POST /api/v1/app/auth/github` : la seule route en plus
+## Aucune route en plus
 
-**Ce qu'elle fait.** Elle échange le code à usage unique remis au retour de GitHub contre un jeton Sanctum. Sa réponse a **exactement la forme** de `POST /app/auth/connexion` (schéma `Session` du contrat). Un code inconnu, expiré ou déjà utilisé reçoit le même 401 `ERR_INVALID_CREDENTIALS` qu'un mauvais mot de passe.
+Toutes nos routes sous `/api/v1` sont dans le contrat. Le test « aucune de nos routes n'est en dehors du contrat » (`backend/tests/Feature/ContratTest.php`) échoue si l'une d'elles n'y est pas ; sa liste `HORS_CONTRAT` est vide.
 
-**Pourquoi elle existe.**
+**La connexion GitHub, choix de notre bibliothèque** (décision #4 du 18 novembre, validée par l'enseignant), n'ajoute pas de route à l'API. Le contrat impose des jetons Bearer, mais le retour de GitHub est une redirection du navigateur : on ne peut pas y répondre un jeton en JSON. Le serveur crée donc le jeton Sanctum et renvoie le navigateur vers le front, le jeton **dans le fragment** de l'adresse (`/connexion/github#jeton=…`) :
 
-1. **La connexion GitHub est un choix de notre bibliothèque** (décision #4 du 18 novembre, validée par l'enseignant). Le contrat ne la prévoit pas, mais ne l'interdit pas : il fixe ce que toutes les bibliothèques doivent savoir faire, pas ce qu'une bibliothèque peut faire en plus.
-2. **Le contrat impose des jetons Bearer** pour l'application web. Or le retour de GitHub est une **redirection du navigateur** (`GET /auth/github/callback`) : on ne peut pas y répondre un jeton en JSON. Il faut une étape de plus.
-3. **Mettre le jeton directement dans l'adresse du front serait dangereux** : un jeton vit longtemps et donne accès au compte, et il resterait dans l'historique du navigateur. On y met à la place un **code** :
-   - court : 60 secondes ;
-   - à usage unique : `Cache::pull` le lit et l'efface d'un coup ;
-   - aléatoire : 64 caractères ;
-   - rangé haché, en SHA-256 ;
-   - placé dans le **fragment** (`#code=`), que le navigateur n'envoie jamais à un serveur.
+- le navigateur n'envoie jamais le fragment à un serveur : le jeton ne finit ni dans un journal, ni dans un en-tête `Referer` ;
+- le front le lit, le garde, puis l'efface de l'adresse avec `history.replaceState` : il ne reste pas dans l'historique.
 
-   C'est le principe du « code d'autorisation » d'OAuth, appliqué entre notre serveur et notre front.
-4. **Elle est sous `/app`, la porte de l'application**, et pas sous la porte réseau. Les autres bibliothèques ne la voient pas et n'en ont pas besoin : le réseau reste exactement celui du contrat.
+Jusqu'au 2 décembre, le fragment portait un code de 60 secondes, que le front échangeait contre le jeton par `POST /app/auth/github`, une route hors contrat. Le code protégeait un peu mieux (une fuite ne vaut qu'une minute et une fois), mais coûtait une route que les autres bibliothèques n'ont pas. Effacer le fragment tout de suite couvre le risque principal, l'historique.
 
-**Comment on s'assure qu'il n'y en a pas d'autre.** Le test « aucune de nos routes n'est en dehors du contrat » (`backend/tests/Feature/ContratTest.php`) échoue si une route sous `/api/v1` n'est ni dans le contrat ni dans la liste `HORS_CONTRAT`, qui ne contient que celle-ci.
-
-**Code** : `App\Auth\CodesDeConnexion`, `AuthController::github()`, `Auth\GithubController`. **Tests** : `backend/tests/Feature/Auth/GithubTest.php`. **Détail** : [fiche 12](fonctionnalites/12-connexion-github.md). **Essai** : `bruno/Compte/Connexion GitHub (code expiré).bru`.
+**Code** : `Auth\GithubController::callback()`. **Tests** : `backend/tests/Feature/Auth/GithubTest.php`. **Détail** : [fiche 12](fonctionnalites/12-connexion-github.md).
 
 ## Hors de l'API (`/api/v1`), donc hors du contrat par nature
 

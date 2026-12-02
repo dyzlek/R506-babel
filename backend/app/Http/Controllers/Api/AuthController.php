@@ -3,12 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\RefuserDoublons;
-use App\Auth\CodesDeConnexion;
 use App\Auth\VerifierIdentifiants;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConnexionRequest;
-use App\Http\Requests\EchangerCodeGithubRequest;
 use App\Http\Requests\InscriptionRequest;
 use App\Http\Resources\SessionResource;
 use App\Models\User;
@@ -75,27 +73,11 @@ class AuthController extends Controller
         return response()->noContent();
     }
 
-    /**
-     * Hors contrat (la connexion GitHub est un choix de notre bibliothèque) : échange le code à usage unique remis
-     * au retour de GitHub contre un jeton, avec la même réponse que la connexion par mot de passe. Code inconnu,
-     * expiré ou déjà utilisé : le même 401 vague que des identifiants faux.
-     */
-    public function github(EchangerCodeGithubRequest $request, CodesDeConnexion $codes): SessionResource
-    {
-        $membre = $codes->echanger($request->validated('code'));
-
-        if ($membre === null) {
-            throw ErreurApi::une('ERR_INVALID_CREDENTIALS', null, 'Connexion GitHub expirée, recommencez.');
-        }
-
-        return $this->ouvrirLaSession($membre);
-    }
-
-    /** Les trois chemins (inscription, mot de passe, GitHub) finissent ici : une seule règle pour tous. */
+    /** L'inscription et la connexion finissent ici : une seule règle pour les deux. */
     private function ouvrirLaSession(User $membre): SessionResource
     {
-        // A2 : un compte suspendu n'ouvre jamais de session. Vérifié après le mot de passe ou le code : un
-        // inconnu n'apprend rien. Couvre aussi un membre suspendu entre le retour de GitHub et l'échange.
+        // A2 : un compte suspendu n'ouvre jamais de session. Vérifié après le mot de passe : un inconnu
+        // n'apprend rien. La connexion GitHub fait la même vérification, dans GithubController.
         if ($membre->estSuspendu()) {
             throw ErreurApi::une('ERR_ACCOUNT_SUSPENDED', null, 'Ce compte est suspendu.');
         }

@@ -9,8 +9,8 @@ Email + mot de passe **et** « Se connecter avec GitHub » (Socialite 5).
 - Un email déjà pris par un compte local : refus `ERR_OAUTH_EMAIL_TAKEN`.
 - `password` nullable : un membre venu de GitHub n'a pas de mot de passe.
 - Inscriptions fermées et suspension appliquées aussi ici.
-- Retour toujours vers `config('app.frontend_url')` : réussite en `/connexion/github#code=…`, échec en `/connexion?erreur=CODE`.
-- **Le front échange le code contre un jeton** : `POST /api/v1/app/auth/github` `{"code": "…"}` renvoie la même réponse que la connexion par mot de passe (schéma `Session`). C'est la seule route en dehors du contrat (liste `HORS_CONTRAT` dans `ContratTest`). Fait le 2 décembre.
+- Retour toujours vers `config('app.frontend_url')` : réussite en `/connexion/github#jeton=…`, échec en `/connexion?erreur=CODE`.
+- **Le jeton Sanctum est remis au front dans le fragment** de l'adresse : aucune route en plus du contrat (liste `HORS_CONTRAT` vide dans `ContratTest`). Avant le 2 décembre au soir, le fragment portait un code échangé par `POST /app/auth/github`, route retirée.
 
 ## Pourquoi
 
@@ -20,13 +20,13 @@ Email + mot de passe **et** « Se connecter avec GitHub » (Socialite 5).
 - **On ne garde pas le jeton GitHub** : une donnée qu'on ne stocke pas ne peut pas fuir.
 - **Adresse de retour lue dans la config**, jamais dans la requête : sinon, redirection ouverte.
 - **Le contrat commun ne prévoit pas GitHub**, mais ne l'interdit pas. L'API n'accepte que les **jetons** Bearer (contrat). Avant, le retour de GitHub ouvrait une session Laravel que l'API ignorait : la connexion GitHub ne servait à rien. Maintenant :
-  1. au retour, le serveur crée un **code à usage unique** (`App\Auth\CodesDeConnexion`) : 64 caractères aléatoires, valable **60 secondes**, rangé **haché** dans le cache ;
-  2. il renvoie le navigateur vers le front avec le code **dans le fragment** (`#code=…`). Le navigateur n'envoie jamais le fragment à un serveur : le code ne finit ni dans un journal, ni dans un en-tête `Referer` ;
-  3. le front l'échange aussitôt contre un jeton Sanctum. `Cache::pull` lit et efface d'un coup : un code rejoué ne vaut plus rien.
-  Pourquoi pas le jeton directement dans l'URL ? Un jeton vit longtemps et donne accès au compte ; il traînerait dans l'historique du navigateur. Le code ne vaut qu'une fois et une minute : c'est le principe du « code d'autorisation » d'OAuth, appliqué entre notre serveur et notre front. Code inconnu, expiré ou déjà utilisé : le même 401 vague `ERR_INVALID_CREDENTIALS` qu'un mot de passe faux.
+  1. au retour, le serveur crée un jeton Sanctum (`createToken`) et note la connexion (événement `Login`, A1) ;
+  2. il renvoie le navigateur vers le front avec le jeton **dans le fragment** (`#jeton=…`). Le navigateur n'envoie jamais le fragment à un serveur : le jeton ne finit ni dans un journal, ni dans un en-tête `Referer` ;
+  3. le front le lit, le range, puis l'efface de l'adresse (`history.replaceState`) : il ne reste pas dans l'historique.
+  Pourquoi plus de code à échanger ? Un code de 60 s protégeait un peu mieux une fuite du fragment, mais demandait une route que le contrat n'a pas. Effacer le fragment tout de suite couvre le risque principal (l'historique), et l'API reste exactement celle du contrat.
 - Un pseudo GitHub va jusqu'à 39 caractères, le contrat s'arrête à 30 : il est raccourci, en gardant la place d'un nombre s'il est déjà pris.
 - *Si GitHub est en panne ?* Les comptes email + mot de passe se connectent toujours. Un compte GitHub peut aussi se choisir un mot de passe ([18](18-modifier-supprimer-compte.md)).
 
 ## Tests
 
-`tests/Feature/Auth/GithubTest.php` (Socialite simulé) : création, rapprochement par identifiant, refus, et l'échange du code (usage unique, expiration à 60 s, code inventé, compte suspendu entre-temps).
+`tests/Feature/Auth/GithubTest.php` (Socialite simulé) : création, rapprochement par identifiant, refus, et le jeton remis dans le fragment (jamais dans la partie envoyée aux serveurs), qui ouvre bien le compte.

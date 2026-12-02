@@ -1,6 +1,5 @@
 <?php
 
-use App\Auth\CodesDeConnexion;
 use App\Models\Reglage;
 use App\Models\User;
 use Illuminate\Testing\TestResponse;
@@ -22,13 +21,13 @@ beforeEach(function () {
     config(['app.frontend_url' => 'http://localhost:4200']);
 });
 
-/** Le code à usage unique du retour de GitHub, lu dans le fragment de l'adresse du front. */
-function codeDuRetour(TestResponse $reponse): string
+/** Le jeton du retour de GitHub, lu dans le fragment de l'adresse du front (comme le fera l'application web). */
+function jetonDuRetour(TestResponse $reponse): string
 {
     $adresse = (string) $reponse->headers->get('Location');
-    expect($adresse)->toStartWith('http://localhost:4200/connexion/github#code=');
+    expect($adresse)->toStartWith('http://localhost:4200/connexion/github#jeton=');
 
-    return substr($adresse, strpos($adresse, '#code=') + strlen('#code='));
+    return rawurldecode(substr($adresse, strpos($adresse, '#jeton=') + strlen('#jeton=')));
 }
 
 it('envoie le navigateur chez GitHub', function () {
@@ -37,56 +36,31 @@ it('envoie le navigateur chez GitHub', function () {
     $this->get('/auth/github/redirect')->assertRedirect();
 });
 
-it('crée un membre au premier retour, et le front échange le code contre un jeton', function () {
+it('crée un membre au premier retour, et remet au front un jeton qui ouvre son compte', function () {
     Socialite::fake('github', profilGithub());
 
-    $code = codeDuRetour($this->get('/auth/github/callback'));
+    $jeton = jetonDuRetour($this->get('/auth/github/callback'));
 
     $user = User::query()->where('github_id', '4242')->sole();
     expect($user->pseudo)->toBe('ada')
         ->and($user->email)->toBe('ada@example.com')
         ->and($user->password)->toBeNull()
-        ->and(strlen($code))->toBe(CodesDeConnexion::LONGUEUR);
+        ->and($user->derniere_connexion_le)->not->toBeNull()
+        ->and($user->tokens()->count())->toBe(1);
     $this->assertGuest('web'); // pas de session : l'API ne connaît que les jetons
 
-    $jeton = $this->postJson('/api/v1/app/auth/github', ['code' => $code])
-        ->assertOk()
-        ->assertJsonPath('utilisateur.pseudo', 'ada')
-        ->json('jeton');
-
-    expect($user->fresh()->derniere_connexion_le)->not->toBeNull();
     app('auth')->forgetGuards();
     $this->withToken($jeton)->getJson('/api/v1/app/moi')->assertOk()->assertJsonPath('pseudo', 'ada');
 });
 
-it("le code ne sert qu'une fois, et expire au bout de 60 secondes", function () {
+it("met le jeton dans le fragment, jamais dans la partie de l'adresse envoyée aux serveurs", function () {
     Socialite::fake('github', profilGithub());
-    $code = codeDuRetour($this->get('/auth/github/callback'));
 
-    $this->postJson('/api/v1/app/auth/github', ['code' => $code])->assertOk();
-    $this->postJson('/api/v1/app/auth/github', ['code' => $code])
-        ->assertUnauthorized()
-        ->assertJsonPath('erreurs.0.code', 'ERR_INVALID_CREDENTIALS');
+    $adresse = (string) $this->get('/auth/github/callback')->headers->get('Location');
 
-    $autre = codeDuRetour($this->get('/auth/github/callback'));
-    $this->travel(CodesDeConnexion::DUREE_SECONDES + 1)->seconds();
-    $this->postJson('/api/v1/app/auth/github', ['code' => $autre])->assertUnauthorized();
-});
-
-it('refuse un code inventé ou mal formé', function () {
-    $this->postJson('/api/v1/app/auth/github', ['code' => str_repeat('a', CodesDeConnexion::LONGUEUR)])
-        ->assertUnauthorized();
-    $this->postJson('/api/v1/app/auth/github', ['code' => 'court'])->assertUnprocessable();
-});
-
-it("refuse l'échange si le compte a été suspendu entre-temps", function () {
-    Socialite::fake('github', profilGithub());
-    $code = codeDuRetour($this->get('/auth/github/callback'));
-    User::query()->where('github_id', '4242')->sole()->forceFill(['suspendu_le' => now()])->save();
-
-    $this->postJson('/api/v1/app/auth/github', ['code' => $code])
-        ->assertForbidden()
-        ->assertJsonPath('erreurs.0.code', 'ERR_ACCOUNT_SUSPENDED');
+    // Tout ce qui suit « # » reste dans le navigateur : ni requête, ni journal, ni Referer.
+    expect(parse_url($adresse, PHP_URL_QUERY))->toBeNull()
+        ->and(parse_url($adresse, PHP_URL_FRAGMENT))->toStartWith('jeton=');
 });
 
 it('retrouve le membre par son identifiant GitHub, même si son email a changé', function () {
@@ -94,9 +68,10 @@ it('retrouve le membre par son identifiant GitHub, même si son email a changé'
     $user->forceFill(['github_id' => '4242'])->save();
     Socialite::fake('github', profilGithub(email: 'nouvel-email@example.com'));
 
-    $code = codeDuRetour($this->get('/auth/github/callback'));
+    $jeton = jetonDuRetour($this->get('/auth/github/callback'));
 
-    $this->postJson('/api/v1/app/auth/github', ['code' => $code])->assertOk()->assertJsonPath('utilisateur.id', (string) $user->id);
+    app('auth')->forgetGuards();
+    $this->withToken($jeton)->getJson('/api/v1/app/moi')->assertOk()->assertJsonPath('id', (string) $user->id);
     expect(User::count())->toBe(1);
 });
 
@@ -136,6 +111,7 @@ it('refuse un compte suspendu', function () {
     $this->get('/auth/github/callback')
         ->assertRedirect('http://localhost:4200/connexion?erreur=ERR_ACCOUNT_SUSPENDED');
     $this->assertGuest('web');
+    expect($user->tokens()->count())->toBe(0); // aucun jeton créé
 });
 
 it('prend un autre pseudo si celui de GitHub est déjà pris', function () {

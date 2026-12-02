@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Auth\CodesDeConnexion;
 use App\Babel\Contrat;
 use App\Http\Controllers\Controller;
 use App\Models\Reglage;
 use App\Models\User;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
@@ -20,8 +20,8 @@ use Throwable;
  *
  * Flux par code d'autorisation : redirect() envoie le navigateur chez GitHub avec un state rangé
  * en session ; callback() vérifie ce state (Socialite le fait), échange le code contre un jeton de
- * serveur à serveur (le secret ne passe jamais par le navigateur), lit le profil, puis remet au front un code
- * à usage unique qu'il échange contre un jeton Sanctum (CodesDeConnexion). Le jeton GitHub n'est pas gardé :
+ * serveur à serveur (le secret ne passe jamais par le navigateur), lit le profil, puis remet au front un jeton
+ * Sanctum, dans le fragment de l'adresse. Le jeton GitHub n'est pas gardé :
  * donnée non stockée = donnée qui ne fuit pas.
  *
  * Routes dans routes/web.php : elles ont besoin de la session pour le state. Jamais ->stateless().
@@ -36,7 +36,7 @@ class GithubController extends Controller
         return Socialite::driver('github')->redirect();
     }
 
-    public function callback(CodesDeConnexion $codes): RedirectResponse
+    public function callback(): RedirectResponse
     {
         try {
             $profil = Socialite::driver('github')->user();
@@ -61,10 +61,14 @@ class GithubController extends Controller
             return $this->echec('ERR_ACCOUNT_SUSPENDED');
         }
 
-        // L'API ne connaît que les jetons Bearer (contrat) : pas de session ici. Le front reçoit un code à usage
-        // unique (60 s) et l'échange aussitôt contre un jeton (POST /api/v1/app/auth/github). Le code est dans le
-        // fragment (#) : le navigateur ne l'envoie à aucun serveur, il ne finit ni dans un journal ni dans un Referer.
-        return redirect()->away(config('app.frontend_url').'/connexion/github#code='.$codes->emettre($user));
+        // L'API ne connaît que les jetons Bearer (contrat) : pas de session ici. Le jeton part dans le fragment (#)
+        // de l'adresse du front : le navigateur ne l'envoie à aucun serveur, il ne finit ni dans un journal ni dans
+        // un Referer. Le front le lit, le garde, puis l'efface de l'adresse (history.replaceState) pour qu'il ne
+        // reste pas dans l'historique. Ainsi, aucune route en dehors du contrat.
+        event(new Login('sanctum', $user, remember: false)); // NoterDerniereConnexion note la date (A1)
+        $jeton = $user->createToken('application web')->plainTextToken;
+
+        return redirect()->away(config('app.frontend_url').'/connexion/github#jeton='.rawurlencode($jeton));
     }
 
     /**

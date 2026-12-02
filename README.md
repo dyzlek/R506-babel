@@ -59,7 +59,7 @@ Pour voir le serveur : `php artisan serve`, puis http://localhost:8000 (accueil)
 | [`bruno/`](bruno/) | collection [Bruno](https://www.usebruno.com/) pour essayer l'API (environnement `local`) |
 | [`frontend/`](frontend/) | application web Angular (à venir) |
 | [`docs/contrat/`](docs/contrat/) | contrat d'API commun (il fait foi), annuaire, testeur et évaluation |
-| [`docs/ecarts-au-contrat.md`](docs/ecarts-au-contrat.md) | ce qui va au-delà du contrat (une seule route, `POST /app/auth/github`) et pourquoi |
+| [`docs/ecarts-au-contrat.md`](docs/ecarts-au-contrat.md) | ce qui est à côté du contrat (back-office, connexion GitHub sans route en plus) et pourquoi |
 | [`docs/fonctionnalites/`](docs/fonctionnalites/) | une fiche par fonctionnalité : ce qui est fait, pourquoi, comment c'est testé |
 | [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md) | cahier des charges final : stories, fonctions du moteur, modèle de données, architecture |
 | [`docs/atelier/`](docs/atelier/) | énoncé de l'atelier et livrables du groupe (5 novembre) : user stories, MLD, architecture C4 |
