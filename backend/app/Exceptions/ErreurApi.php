@@ -19,8 +19,7 @@ use Throwable;
  * Toutes les bibliothèques répondent une erreur sous la même forme. Le code et le champ font partie du
  * contrat (docs/contrat/openapi.yaml, « La forme des erreurs » et CodeErreur) ; le message est libre.
  *
- * Exception « rendable » : Laravel appelle render() tout seul. Un contrôleur n'a qu'à la lancer. Les
- * exceptions de Laravel (validation, 401, 404, quota) et du moteur passent par depuis().
+ * Trois parties : fabriquer une erreur, traduire celles de Laravel et du moteur, répondre.
  */
 final class ErreurApi extends Exception
 {
@@ -69,6 +68,8 @@ final class ErreurApi extends Exception
         parent::__construct('Erreur renvoyée au client');
     }
 
+    /* ========== 1. Fabriquer une erreur (dans un contrôleur : throw ErreurApi::…) ========== */
+
     /**
      * Le cas le plus courant : une seule erreur.
      *
@@ -77,12 +78,6 @@ final class ErreurApi extends Exception
     public static function une(string $code, ?string $champ, string $message, array $entetes = []): self
     {
         return new self([['code' => $code, 'champ' => $champ, 'message' => $message]], $entetes);
-    }
-
-    /** Le code de la première erreur, pour décider sans relire la liste (ERR_PEER_BUSY, ERR_NOT_FOUND…). */
-    public function code(): string
-    {
-        return $this->erreurs[0]['code'] ?? '';
     }
 
     /** Un champ ou un paramètre refusé (422), quand une règle de validation de Laravel ne suffit pas. */
@@ -106,14 +101,34 @@ final class ErreurApi extends Exception
         return self::une('ERR_UNAUTHENTICATED', null, 'Connectez-vous pour continuer.', ['WWW-Authenticate' => 'Bearer']);
     }
 
-    public static function depuisMoteur(ErreurMoteur $erreur): self
-    {
-        return new self($erreur->versTableau());
-    }
-
+    /** Les erreurs de notre fonction valider() (F5), déjà au format du contrat. */
     public static function depuisValidation(ResultatValidation $resultat): self
     {
         return new self($resultat->erreurs);
+    }
+
+    /* ========== 2. Traduire les erreurs de Laravel et du moteur (appelé par bootstrap/app.php) ========== */
+
+    /** null : ce n'est pas une erreur du client, Laravel répond 500 et l'écrit dans le journal. */
+    public static function depuis(Throwable $e, Request $request): ?self
+    {
+        return match (true) {
+            // Le moteur : versTableau() donne déjà code, champ, message. CleInvalide n'en est pas une : 500.
+            $e instanceof ErreurMoteur => self::depuisMoteur($e),
+            // FormRequest et Validator : ERR_INVALID_PARAMETER, une erreur par champ.
+            $e instanceof ValidationException => self::depuisLaravel($e),
+            // auth:sanctum sans jeton valide.
+            $e instanceof AuthenticationException => self::nonConnecte(),
+            // Quota dépassé (throttle), en gardant l'en-tête Retry-After. Avant HttpException, dont il hérite.
+            $e instanceof ThrottleRequestsException => self::une('ERR_TOO_MANY_REQUESTS', null, 'Trop de requêtes : réessayez plus tard.', $e->getHeaders()),
+            $e instanceof HttpExceptionInterface => self::depuisHttp($e, $request),
+            default => null,
+        };
+    }
+
+    public static function depuisMoteur(ErreurMoteur $erreur): self
+    {
+        return new self($erreur->versTableau());
     }
 
     /**
@@ -145,26 +160,6 @@ final class ErreurApi extends Exception
     }
 
     /**
-     * Toutes les autres erreurs de l'API, traduites au même format (appelé par bootstrap/app.php).
-     * null : ce n'est pas une erreur du client, Laravel répond 500 et l'écrit dans le journal.
-     */
-    public static function depuis(Throwable $e, Request $request): ?self
-    {
-        return match (true) {
-            // Le moteur : versTableau() donne déjà code, champ, message. CleInvalide n'en est pas une : 500.
-            $e instanceof ErreurMoteur => self::depuisMoteur($e),
-            // FormRequest et Validator : ERR_INVALID_PARAMETER, une erreur par champ.
-            $e instanceof ValidationException => self::depuisLaravel($e),
-            // auth:sanctum sans jeton valide.
-            $e instanceof AuthenticationException => self::nonConnecte(),
-            // Quota dépassé (throttle), en gardant l'en-tête Retry-After. Avant HttpException, dont il hérite.
-            $e instanceof ThrottleRequestsException => self::une('ERR_TOO_MANY_REQUESTS', null, 'Trop de requêtes : réessayez plus tard.', $e->getHeaders()),
-            $e instanceof HttpExceptionInterface => self::depuisHttp($e, $request),
-            default => null,
-        };
-    }
-
-    /**
      * Les exceptions HTTP de Laravel : modèle introuvable, Policy qui répond denyAsNotFound(), route inconnue (404),
      * méthode absente du contrat (405, donc une route inconnue), corps trop gros pour PHP (413).
      */
@@ -185,6 +180,14 @@ final class ErreurApi extends Exception
         };
     }
 
+    /* ========== 3. Répondre ========== */
+
+    /** Le code de la première erreur, pour décider sans relire la liste (ERR_PEER_BUSY, ERR_NOT_FOUND…). */
+    public function code(): string
+    {
+        return $this->erreurs[0]['code'] ?? '';
+    }
+
     /**
      * Une réponse ne porte qu'un statut : 422 dès qu'une erreur de forme figure dans la liste,
      * 404 quand il ne reste que ERR_OUT_OF_BOUNDS. null : la liste contient un code qui signale
@@ -201,13 +204,11 @@ final class ErreurApi extends Exception
         return in_array(422, $statuts, true) ? 422 : max($statuts);
     }
 
-    /** Appelée par Laravel. null : Laravel reprend la main et répond 500. */
+    /**
+     * Laravel l'appelle tout seul quand un contrôleur lance l'exception ; bootstrap/app.php aussi, pour les
+     * erreurs traduites par depuis(). null : Laravel reprend la main et répond 500.
+     */
     public function render(): ?JsonResponse
-    {
-        return $this->reponse();
-    }
-
-    public function reponse(): ?JsonResponse
     {
         $statut = $this->statut();
         if ($statut === null) {

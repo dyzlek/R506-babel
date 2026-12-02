@@ -15,7 +15,7 @@ use App\Http\Resources\CollectionResource;
 use App\Http\Resources\LotResource;
 use App\Models\Collection;
 use App\Models\User;
-use Illuminate\Http\Request;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
@@ -25,6 +25,9 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
  * l'ordre voulu. Celle d'un autre membre répond 404, même publique (Policy) : la lecture publique est dans
  * CollectionPubliqueController.
  *
+ * Qui a le droit : #[Middleware('auth:sanctum')] exige un membre (sinon 401), #[Authorize] demande à
+ * CollectionPolicy si c'est bien la sienne (sinon 404). #[CurrentUser] donne le membre connecté.
+ *
  * Textes bannis (#35) : une page qui arrive dans une collection publique, ou une collection qui devient
  * publique, est vérifiée (App\Babel\Moderation).
  */
@@ -32,9 +35,9 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
 class CollectionController extends Controller
 {
     /** La plus récemment modifiée d'abord, avec son nombre de pages (une seule requête, grâce à withCount). */
-    public function index(ListeRequest $request): LotResource
+    public function index(ListeRequest $request, #[CurrentUser] User $membre): LotResource
     {
-        $collections = $this->membre($request)->collections()
+        $collections = $membre->collections()
             ->withCount('pages')
             ->latest('updated_at')
             ->latest('id')
@@ -44,9 +47,9 @@ class CollectionController extends Controller
     }
 
     /** M4 : créer une collection, vide et privée par défaut (M5). 201. */
-    public function store(CreerCollectionRequest $request): CollectionResource
+    public function store(CreerCollectionRequest $request, #[CurrentUser] User $membre): CollectionResource
     {
-        return $this->avecSesPages($this->membre($request)->collections()->create($request->validated()));
+        return $this->avecSesPages($membre->collections()->create($request->validated()));
     }
 
     #[Authorize('view', 'collection')]
@@ -118,11 +121,11 @@ class CollectionController extends Controller
         $nouvelles = $designation->pages($demandees);
 
         $collection->ranger(function (array $pages) use ($nouvelles): array {
-            // Réordonner ne change pas ce qui reste à convertir après un import (M12).
-            $aConvertir = array_column(array_filter($pages, fn (array $p) => $p['a_convertir']), 'a_convertir', 'adresse_id');
+            // Une page qui restait à convertir après un import (M12) le reste, même déplacée.
+            $aConvertir = array_column(array_filter($pages, fn (array $p) => $p['a_convertir']), 'adresse_id');
 
             return array_map(
-                fn ($page) => ['adresse_id' => $page->id, 'a_convertir' => $aConvertir[$page->id] ?? false],
+                fn ($page) => ['adresse_id' => $page->id, 'a_convertir' => in_array($page->id, $aConvertir, true)],
                 $nouvelles,
             );
         });
@@ -165,12 +168,5 @@ class CollectionController extends Controller
         foreach ($collection->pages()->with('bibliotheque')->get()->unique('id') as $page) {
             $moderation->verifier($page);
         }
-    }
-
-    /** auth:sanctum garantit un membre connecté. */
-    private function membre(Request $request): User
-    {
-        /** @var User */
-        return $request->user();
     }
 }
