@@ -13,9 +13,9 @@ use App\Http\Resources\MarquePageResource;
 use App\Models\Adresse;
 use App\Models\MarquePage;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
@@ -31,12 +31,12 @@ class MarquePageController extends Controller
      * with() charge les adresses et leurs bibliothèques en 2 requêtes, quel que soit le nombre de marque-pages
      * (sans lui : une requête par ligne, et preventLazyLoading lèverait une exception).
      */
-    public function index(MarquePagesRequest $request): LotResource
+    public function index(MarquePagesRequest $request, #[CurrentUser] User $membre): LotResource
     {
         $bibliotheque = $request->validated('bibliotheque');
         $livre = $request->validated('livre');
 
-        $marquePages = $this->membre($request)->marquePages()
+        $marquePages = $membre->marquePages()
             ->when($bibliotheque !== null, fn (Builder $q) => $q
                 ->whereRelation('adresse.bibliotheque', 'identifiant', $bibliotheque))
             // Règle 3 : toutes les pages d'un livre partagent la même empreinte_livre (colonne indexée).
@@ -51,14 +51,14 @@ class MarquePageController extends Controller
     }
 
     /** M2 · M13 : garder une page, d'ici ou d'ailleurs. 201. */
-    public function store(GarderMarquePageRequest $request, Designation $designation): MarquePageResource
+    public function store(GarderMarquePageRequest $request, Designation $designation, #[CurrentUser] User $membre): MarquePageResource
     {
         $page = $designation->page($request->validated('adresse'), $request->validated('bibliotheque'));
 
         // Règle 7 : une seule fois la même page par membre. L'index unique de la base tranche (même si deux
         // requêtes arrivent en même temps) ; on traduit son refus en 409.
         try {
-            $marquePage = $this->membre($request)->marquePages()->create([
+            $marquePage = $membre->marquePages()->create([
                 'adresse_id' => $page->id,
                 'titre' => $request->validated('titre'),
             ]);
@@ -85,12 +85,5 @@ class MarquePageController extends Controller
         $marquePage->delete();
 
         return response()->noContent();
-    }
-
-    /** auth:sanctum garantit un membre connecté : on le dit au typage une fois pour toutes. */
-    private function membre(Request $request): User
-    {
-        /** @var User */
-        return $request->user();
     }
 }

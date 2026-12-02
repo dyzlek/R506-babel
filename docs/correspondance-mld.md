@@ -55,7 +55,7 @@ Le MLD et Eloquent ne se rencontrent pas tout seuls sur trois points. Le groupe 
 
 La colonne s'appelle `pseudo` (50 caractères, unique), comme dans le MLD : une seule notion, un seul nom. Le starter kit a été adapté : la migration `users`, le modèle `User` (`#[Fillable]`, `initials()`), `CreateNewUser`, `ProfileValidationRules::pseudoRules()` (`max:50`, `unique`), les pages d'inscription et de profil, les menus et leurs tests. On a modifié la migration d'origine plutôt qu'en ajouter une : rien n'est en production, et `migrate:fresh` reconstruit la base.
 
-`users` garde aussi `email_verified_at`, `remember_token`, `updated_at` et les colonnes de double authentification du starter kit : Fortify en a besoin. `role` (`membre` par défaut), `suspendu_le` et `derniere_connexion_le` viennent du MLD. `role` n'est pas dans `#[Fillable]` : un formulaire ne doit jamais pouvoir créer un admin. `User::isAdmin()` est la seule définition de l'admin.
+`users` garde aussi `remember_token` et `updated_at` du starter kit. `email_verified_at` et les colonnes de double authentification ont été retirées avec Fortify (le CDC écarte la vérification de l'email). `role` (`membre` par défaut), `suspendu_le` et `derniere_connexion_le` viennent du MLD. `role` n'est pas dans `#[Fillable]` : un formulaire ne doit jamais pouvoir créer un admin. `User::isAdmin()` est la seule définition de l'admin.
 
 ### 2. Clés composées : la vraie clé du MLD, et des relations « plusieurs à plusieurs »
 

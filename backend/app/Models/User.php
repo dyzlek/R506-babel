@@ -23,7 +23,6 @@ use Laravel\Sanctum\HasApiTokens;
  * @property int $id
  * @property string $pseudo
  * @property string $email
- * @property Carbon|null $email_verified_at
  * @property string|null $github_id
  * @property string|null $password
  * @property Role $role
@@ -58,7 +57,6 @@ class User extends Authenticatable implements FilamentUser, HasName
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => Role::class,
             'suspendu_le' => 'datetime',

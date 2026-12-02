@@ -17,7 +17,6 @@ return new class extends Migration
             $table->id();
             $table->string('pseudo', 50)->unique();
             $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             // Valeurs écrites en dur : une migration décrit la base à un instant donné,
             // elle ne doit pas changer si l'enum PHP App\Enums\Role évolue plus tard.

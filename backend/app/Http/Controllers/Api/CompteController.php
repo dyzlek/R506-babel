@@ -9,7 +9,7 @@ use App\Http\Requests\ModifierCompteRequest;
 use App\Http\Requests\SupprimerCompteRequest;
 use App\Http\Resources\UtilisateurResource;
 use App\Models\User;
-use Illuminate\Http\Request;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
@@ -18,23 +18,21 @@ use Illuminate\Support\Facades\Hash;
 /**
  * Mon compte : M1 qui suis-je, M9 modifier, M10 supprimer (RGPD).
  *
- * Toujours « mon » compte : l'identité vient du jeton ($request->user()), jamais d'un id dans l'URL. Il n'y a
+ * Toujours « mon » compte : l'identité vient du jeton (#[CurrentUser]), jamais d'un id dans l'URL. Il n'y a
  * donc rien à autoriser de plus : pas de Policy, on ne peut viser personne d'autre.
  */
 #[Middleware('auth:sanctum')]
 class CompteController extends Controller
 {
     /** L'application web l'appelle au démarrage pour savoir si son jeton est encore valide (401 sinon). */
-    public function show(Request $request): UtilisateurResource
+    public function show(#[CurrentUser] User $membre): UtilisateurResource
     {
-        return new UtilisateurResource($this->membre($request));
+        return new UtilisateurResource($membre);
     }
 
     /** M9 : pseudo, email et/ou mot de passe. Ce qui n'est pas envoyé ne change pas. */
-    public function update(ModifierCompteRequest $request, RefuserDoublons $refuserDoublons): UtilisateurResource
+    public function update(ModifierCompteRequest $request, RefuserDoublons $refuserDoublons, #[CurrentUser] User $membre): UtilisateurResource
     {
-        $membre = $this->membre($request);
-
         if ($request->demandeUneConfirmation()) {
             $this->confirmer($membre, $request->validated('mot_de_passe_actuel'), 'mot_de_passe_actuel');
         }
@@ -58,10 +56,8 @@ class CompteController extends Controller
      * collections, annotations, votes, recherches et liens courts ; les signalements restent, sans auteur
      * (nullOnDelete).
      */
-    public function destroy(SupprimerCompteRequest $request): Response
+    public function destroy(SupprimerCompteRequest $request, #[CurrentUser] User $membre): Response
     {
-        $membre = $this->membre($request);
-
         if ($membre->password !== null) {
             $this->confirmer($membre, $request->validated('mot_de_passe'), 'mot_de_passe');
         }
@@ -91,11 +87,5 @@ class CompteController extends Controller
         $jetons->delete();
 
         DB::table('sessions')->where('user_id', $membre->id)->delete();
-    }
-
-    private function membre(Request $request): User
-    {
-        /** @var User */
-        return $request->user();
     }
 }

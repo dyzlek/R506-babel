@@ -7,7 +7,7 @@ use App\Http\Requests\ListeRequest;
 use App\Http\Resources\LotResource;
 use App\Http\Resources\RecherchePasseeResource;
 use App\Models\User;
-use Illuminate\Http\Request;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 
@@ -22,9 +22,9 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
 class HistoriqueRechercheController extends Controller
 {
     /** La plus récente d'abord. */
-    public function index(ListeRequest $request): LotResource
+    public function index(ListeRequest $request, #[CurrentUser] User $membre): LotResource
     {
-        $recherches = $this->membre($request)->recherches()
+        $recherches = $membre->recherches()
             ->latest()
             ->latest('id')
             ->paginate($request->taille(), page: $request->lot());
@@ -33,24 +33,18 @@ class HistoriqueRechercheController extends Controller
     }
 
     /** Vider tout son historique. 204, même s'il est déjà vide. */
-    public function vider(Request $request): Response
+    public function vider(#[CurrentUser] User $membre): Response
     {
-        $this->membre($request)->recherches()->delete();
+        $membre->recherches()->delete();
 
         return response()->noContent();
     }
 
     /** Effacer une seule recherche. 204. */
-    public function destroy(Request $request, string $id): Response
+    public function destroy(string $id, #[CurrentUser] User $membre): Response
     {
-        $this->membre($request)->recherches()->findOrFail($id)->delete();
+        $membre->recherches()->findOrFail($id)->delete();
 
         return response()->noContent();
-    }
-
-    private function membre(Request $request): User
-    {
-        /** @var User */
-        return $request->user();
     }
 }
