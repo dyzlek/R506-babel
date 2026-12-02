@@ -5,6 +5,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'welcome')->name('home');
 
+// La seule page de connexion du serveur est celle du back-office (Filament). L'ancienne /login (starter kit,
+// retiré) y mène, pour un lien ou un favori resté sur l'ancienne adresse. Les membres se connectent par l'API.
+Route::redirect('login', '/admin/login');
+
 // Connexion avec GitHub (issue #4). Dans web.php : la session garde le state entre l'aller et le retour.
 // Hors du groupe auth (on n'est pas encore connecté) ; throttle avec son propre préfixe.
 Route::middleware(['guest', 'throttle:10,1,oauth'])->prefix('auth/github')->name('auth.github.')->group(function () {
