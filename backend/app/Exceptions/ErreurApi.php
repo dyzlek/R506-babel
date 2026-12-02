@@ -5,8 +5,13 @@ namespace App\Exceptions;
 use App\Babel\ResultatValidation;
 use Babel\Moteur\Erreur\ErreurMoteur;
 use Exception;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Throwable;
 
 /**
  * Une réponse d'erreur au format du contrat : { "erreurs": [ { "code", "champ", "message" }, … ] }.
@@ -15,7 +20,7 @@ use Illuminate\Validation\ValidationException;
  * contrat (docs/contrat/openapi.yaml, « La forme des erreurs » et CodeErreur) ; le message est libre.
  *
  * Exception « rendable » : Laravel appelle render() tout seul. Un contrôleur n'a qu'à la lancer. Les
- * exceptions de Laravel (validation, 401, 404, quota) sont traduites dans bootstrap/app.php.
+ * exceptions de Laravel (validation, 401, 404, quota) et du moteur passent par depuis().
  */
 final class ErreurApi extends Exception
 {
@@ -137,6 +142,47 @@ final class ErreurApi extends Exception
         }
 
         return new self(array_values($erreurs));
+    }
+
+    /**
+     * Toutes les autres erreurs de l'API, traduites au même format (appelé par bootstrap/app.php).
+     * null : ce n'est pas une erreur du client, Laravel répond 500 et l'écrit dans le journal.
+     */
+    public static function depuis(Throwable $e, Request $request): ?self
+    {
+        return match (true) {
+            // Le moteur : versTableau() donne déjà code, champ, message. CleInvalide n'en est pas une : 500.
+            $e instanceof ErreurMoteur => self::depuisMoteur($e),
+            // FormRequest et Validator : ERR_INVALID_PARAMETER, une erreur par champ.
+            $e instanceof ValidationException => self::depuisLaravel($e),
+            // auth:sanctum sans jeton valide.
+            $e instanceof AuthenticationException => self::nonConnecte(),
+            // Quota dépassé (throttle), en gardant l'en-tête Retry-After. Avant HttpException, dont il hérite.
+            $e instanceof ThrottleRequestsException => self::une('ERR_TOO_MANY_REQUESTS', null, 'Trop de requêtes : réessayez plus tard.', $e->getHeaders()),
+            $e instanceof HttpExceptionInterface => self::depuisHttp($e, $request),
+            default => null,
+        };
+    }
+
+    /**
+     * Les exceptions HTTP de Laravel : modèle introuvable, Policy qui répond denyAsNotFound(), route inconnue (404),
+     * méthode absente du contrat (405, donc une route inconnue), corps trop gros pour PHP (413).
+     */
+    private static function depuisHttp(HttpExceptionInterface $e, Request $request): ?self
+    {
+        return match ($e->getStatusCode()) {
+            404, 405 => self::introuvable(match (true) {
+                $request->route('slug') !== null => 'slug',
+                // Le contrat nomme toujours {id} ce que nos routes appellent {collection}, {annotation}…
+                (bool) $request->route()?->parameters() => 'id',
+                default => null, // route inconnue
+            }),
+            // PHP a son propre plafond (post_max_size) : pour accepter 10 Mo à l'import, il doit être plus haut.
+            413 => $request->is('api/v1/app/moi/import')
+                ? self::une('ERR_INVALID_IMPORT', null, 'Le fichier est trop volumineux.')
+                : self::parametre(null, 'Le corps de la requête est trop volumineux.'),
+            default => null, // un vrai 500 reste un 500 : il doit se voir
+        };
     }
 
     /**

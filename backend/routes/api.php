@@ -25,123 +25,110 @@ use App\Http\Controllers\Api\VoteController;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Les routes du contrat d'API commun (docs/contrat/openapi.yaml). Préfixe /api/v1, posé dans
-| bootstrap/app.php : sans session ni CSRF, un membre s'identifie par son jeton (Authorization: Bearer …).
+| Les 55 routes du contrat commun (docs/contrat/openapi.yaml), sous /api/v1 (préfixe posé dans bootstrap/app.php).
+| Pas de session ni de CSRF : un membre s'identifie par son jeton (Authorization: Bearer …).
 |
 | Deux portes :
-| - /api/v1      : la porte réseau, pour les autres bibliothèques et la plateforme. Ouverte en lecture,
-|                  sauf les textes bannis (jeton réseau) ;
-| - /api/v1/app  : la porte application, pour notre application web. Tout ce qui est sous /app/moi
-|                  demande un membre connecté.
+| - /api/v1     : la porte RÉSEAU, pour les autres bibliothèques. Ouverte en lecture, sauf les textes bannis.
+| - /api/v1/app : la porte APPLICATION, pour notre application web. Tout ce qui est sous /app/moi demande un membre.
 |
-| auth:sanctum et les Policies sont déclarés sur les contrôleurs (#[Middleware], #[Authorize]).
-| Les noms sont préfixés « api. » pour ne pas entrer en collision avec ceux de routes/web.php.
-|
-| Limites de débit. « throttle:nom » est une limite nommée (AppServiceProvider) ; « throttle:essais,minutes,préfixe »
-| compte à part grâce à son préfixe (sans lui, ces routes partageraient un seul compteur par adresse IP).
-|
-| Un paramètre {adresse} n'a pas de motif (->where) : une adresse mal écrite doit arriver jusqu'au
-| contrôleur, qui répond avec les codes du contrat. Elle ne contient jamais de « / », donc tout passe.
+| Qui a le droit : auth:sanctum et les Policies sont déclarés sur les contrôleurs (#[Middleware], #[Authorize]).
+| Limites de débit : « throttle:nom » est défini dans AppServiceProvider ; « throttle:essais,minutes,préfixe »
+| a son propre compteur grâce au préfixe.
+| {adresse} n'a pas de motif : une adresse mal écrite doit arriver au contrôleur, qui répond avec les codes du contrat.
 */
 Route::name('api.')->group(function () {
-    /* ---------- Porte réseau ---------- */
+
+    /* ========== Porte réseau (/api/v1) ========== */
 
     Route::middleware('throttle:api-publique')->group(function () {
-        // B6 : qui nous sommes. La plateforme la lit pour vérifier notre présence.
-        Route::get('identite', IdentiteController::class)->name('identite');
-
-        // B1 : lire une page. B2 : chercher un texte (POST : 3 200 caractères ne tiennent pas dans une URL).
-        Route::get('pages/{adresse}', PageController::class)->name('pages.show');
-        Route::post('recherches', [RechercheController::class, 'reseau'])->name('recherches');
-        // B1 : jusqu'à 50 pages en un appel (un pair vérifie nos pages contre ses textes bannis, convertit un import).
-        Route::post('lectures', LecturesController::class)->name('lectures');
-
-        // B3 : collections publiques. B4 : pages populaires.
-        Route::get('collections', [CollectionPubliqueController::class, 'index'])->name('collections.index');
-        Route::get('collections/{id}', [CollectionPubliqueController::class, 'show'])->name('collections.show');
-        Route::get('pages-populaires', PagesPopulairesController::class)->name('pages-populaires');
-
-        // B5 · A6 : nos textes bannis, avec le jeton réseau.
-        Route::get('textes-bannis', TextesBannisReseauController::class)->name('textes-bannis');
+        Route::get('identite', IdentiteController::class)->name('identite');                       // B6 : qui nous sommes
+        Route::get('pages/{adresse}', PageController::class)->name('pages.show');                    // B1 : lire une page
+        Route::post('lectures', LecturesController::class)->name('lectures');                        // B1 : jusqu'à 50 pages
+        Route::post('recherches', [RechercheController::class, 'reseau'])->name('recherches');        // B2 : POST, un long texte ne tient pas dans une URL
+        Route::get('collections', [CollectionPubliqueController::class, 'index'])->name('collections.index');    // B3
+        Route::get('collections/{id}', [CollectionPubliqueController::class, 'show'])->name('collections.show'); // B3
+        Route::get('pages-populaires', PagesPopulairesController::class)->name('pages-populaires');  // B4
+        Route::get('textes-bannis', TextesBannisReseauController::class)->name('textes-bannis');     // B5 : jeton réseau
     });
 
-    /* ---------- Porte application ---------- */
+    /* ========== Porte application (/api/v1/app) ========== */
 
     Route::prefix('app')->name('app.')->group(function () {
-        // V19, M1 : contre les essais de mots de passe à la chaîne et les inscriptions en masse.
-        Route::post('auth/inscription', [AuthController::class, 'inscription'])->middleware('throttle:20,1,inscription')->name('inscription');
-        Route::post('auth/connexion', [AuthController::class, 'connexion'])->middleware('throttle:connexion')->name('connexion');
-        Route::post('auth/deconnexion', [AuthController::class, 'deconnexion'])->name('deconnexion');
-        // Hors contrat : la connexion GitHub de notre bibliothèque (code à usage unique contre un jeton).
-        Route::post('auth/github', [AuthController::class, 'github'])->middleware('throttle:connexion')->name('github');
+
+        // Comptes (V19, M1). Limites serrées : contre les mots de passe essayés à la chaîne et les inscriptions en masse.
+        Route::controller(AuthController::class)->prefix('auth')->group(function () {
+            Route::post('inscription', 'inscription')->middleware('throttle:20,1,inscription')->name('inscription');
+            Route::post('connexion', 'connexion')->middleware('throttle:connexion')->name('connexion');
+            Route::post('deconnexion', 'deconnexion')->name('deconnexion');
+            Route::post('github', 'github')->middleware('throttle:connexion')->name('github'); // hors contrat : docs/ecarts-au-contrat.md
+        });
 
         // Ouvert aux visiteurs ; un membre est reconnu s'il envoie son jeton.
         Route::middleware('throttle:api-publique')->group(function () {
-            // V19, V20, A8 : la configuration, lue par l'application web au démarrage.
-            Route::get('infos', InfosController::class)->name('infos');
-
-            // A9 (vue publique), V13, V21 : le réseau. Pour un pair, notre serveur l'appelle et filtre sa réponse.
-            Route::get('bibliotheques', [BibliothequeController::class, 'index'])->name('bibliotheques.index');
-            Route::get('bibliotheques/{identifiant}/collections', [BibliothequeController::class, 'collections'])->name('bibliotheques.collections');
-            Route::get('bibliotheques/{identifiant}/collections/{id}', [BibliothequeController::class, 'collection'])->name('bibliotheques.collection');
-            Route::get('bibliotheques/{identifiant}/pages-populaires', [BibliothequeController::class, 'pagesPopulaires'])->name('bibliotheques.pages-populaires');
-
-            // V15 : l'état d'une recherche réseau (sans temps réel, ou pour rattraper un événement manqué).
-            Route::get('recherches-reseau/{identifiant}', [RechercheReseauController::class, 'show'])->name('recherches-reseau.show');
-
-            // V9. Déclarée avant {adresse}, pour qu'aucune route à paramètre ne puisse la prendre.
-            Route::get('hasard', HasardController::class)->name('hasard');
-            Route::get('pages/{adresse}', LirePageController::class)->name('pages.show'); // V1, V14
+            Route::get('infos', InfosController::class)->name('infos');                                // V19, V20, A8 : la configuration
+            Route::get('hasard', HasardController::class)->name('hasard');                             // V9 (avant pages/{adresse})
+            Route::get('pages/{adresse}', LirePageController::class)->name('pages.show');              // V1, V14
             Route::post('recherches', [RechercheController::class, 'application'])->name('recherches'); // V4 à V6, M8
             Route::get('liens-courts/{slug}', [LienCourtController::class, 'show'])->name('liens-courts.show'); // V12
+            Route::get('recherches-reseau/{identifiant}', [RechercheReseauController::class, 'show'])->name('recherches-reseau.show'); // V15
+
+            // A9, V13, V21 : le réseau. Pour un pair, notre serveur l'appelle et filtre sa réponse.
+            Route::controller(BibliothequeController::class)->prefix('bibliotheques')->name('bibliotheques.')->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('{identifiant}/collections', 'collections')->name('collections');
+                Route::get('{identifiant}/collections/{id}', 'collection')->name('collection');
+                Route::get('{identifiant}/pages-populaires', 'pagesPopulaires')->name('pages-populaires');
+            });
         });
 
-        // Les actions sans compte qui écrivent ou font travailler le réseau : elles ont leur propre limite.
+        // Les actions sans compte qui écrivent ou font travailler le réseau : leur propre limite, plus serrée.
         Route::middleware('throttle:publications')->group(function () {
             Route::post('recherches-reseau', [RechercheReseauController::class, 'store'])->name('recherches-reseau.store'); // V15
-            Route::post('liens-courts', [LienCourtController::class, 'store'])->name('liens-courts.store'); // V11
-            Route::post('signalements', [SignalementController::class, 'store'])->name('signalements.store'); // V17
+            Route::post('liens-courts', [LienCourtController::class, 'store'])->name('liens-courts.store');               // V11
+            Route::post('signalements', [SignalementController::class, 'store'])->name('signalements.store');            // V17
         });
 
         // M7 : PUT pose mon vote (idempotent), DELETE le retire.
         Route::put('pages/{adresse}/vote', [VoteController::class, 'update'])->name('pages.vote.update');
         Route::delete('pages/{adresse}/vote', [VoteController::class, 'destroy'])->name('pages.vote.destroy');
 
-        // Toujours « moi » : l'identité vient du jeton, jamais d'un id dans l'URL.
+        // Mon compte : toujours « moi », l'identité vient du jeton, jamais d'un id dans l'URL.
         Route::prefix('moi')->name('moi.')->group(function () {
-            Route::get('/', [CompteController::class, 'show'])->name('show'); // M1
-            Route::patch('/', [CompteController::class, 'update'])->name('update'); // M9
-            Route::delete('/', [CompteController::class, 'destroy'])->name('destroy'); // M10
+            Route::controller(CompteController::class)->group(function () {
+                Route::get('/', 'show')->name('show');          // M1
+                Route::patch('/', 'update')->name('update');    // M9
+                Route::delete('/', 'destroy')->name('destroy'); // M10
+            });
 
-            // M2, M3, M13.
-            Route::apiResource('marque-pages', MarquePageController::class)
-                ->except('show')
-                ->parameters(['marque-pages' => 'marquePage']);
+            Route::apiResource('marque-pages', MarquePageController::class)->except('show')
+                ->parameters(['marque-pages' => 'marquePage']);                                          // M2, M3, M13
+            Route::apiResource('annotations', AnnotationController::class)->except('show');            // M6
+            Route::apiResource('collections', CollectionController::class);                            // M4, M5
 
-            // M4, M5, M13. Les pages : POST en range une, PUT remplace toute la liste, DELETE en retire une.
-            Route::apiResource('collections', CollectionController::class);
-            Route::post('collections/{collection}/pages', [CollectionController::class, 'ajouterPage'])->name('collections.pages.store');
-            Route::put('collections/{collection}/pages', [CollectionController::class, 'rangerPages'])->name('collections.pages.update');
-            Route::delete('collections/{collection}/pages/{position}', [CollectionController::class, 'retirerPage'])->name('collections.pages.destroy');
+            // Les pages d'une collection : POST en ajoute une, PUT remplace toute la liste, DELETE en retire une.
+            Route::controller(CollectionController::class)->prefix('collections/{collection}/pages')->name('collections.pages.')->group(function () {
+                Route::post('/', 'ajouterPage')->name('store');
+                Route::put('/', 'rangerPages')->name('update');
+                Route::delete('{position}', 'retirerPage')->name('destroy');
+            });
 
-            // M6.
-            Route::apiResource('annotations', AnnotationController::class)->except('show');
-
-            // V11 (mes liens), V18 (ce que j'ai signalé), M7 (mes votes).
-            Route::get('liens-courts', [LienCourtController::class, 'index'])->name('liens-courts.index');
+            Route::get('liens-courts', [LienCourtController::class, 'index'])->name('liens-courts.index');           // V11
             Route::delete('liens-courts/{slug}', [LienCourtController::class, 'destroy'])->name('liens-courts.destroy');
-            Route::get('signalements', [SignalementController::class, 'index'])->name('signalements.index');
-            Route::get('votes', [VoteController::class, 'index'])->name('votes.index');
+            Route::get('signalements', [SignalementController::class, 'index'])->name('signalements.index');         // V18
+            Route::get('votes', [VoteController::class, 'index'])->name('votes.index');                              // M7
 
-            // M8.
-            Route::get('recherches', [HistoriqueRechercheController::class, 'index'])->name('recherches.index');
-            Route::delete('recherches', [HistoriqueRechercheController::class, 'vider'])->name('recherches.vider');
-            Route::delete('recherches/{id}', [HistoriqueRechercheController::class, 'destroy'])->name('recherches.destroy');
+            Route::controller(HistoriqueRechercheController::class)->prefix('recherches')->name('recherches.')->group(function () {
+                Route::get('/', 'index')->name('index');                 // M8
+                Route::delete('/', 'vider')->name('vider');
+                Route::delete('{id}', 'destroy')->name('destroy');
+            });
 
-            // M11, M12.
-            Route::get('export', [ExportCompteController::class, 'export'])->name('export');
-            Route::post('import', [ExportCompteController::class, 'import'])->name('import');
-            Route::get('import', [ExportCompteController::class, 'etatImport'])->name('import.show');
+            Route::controller(ExportCompteController::class)->group(function () {
+                Route::get('export', 'export')->name('export');          // M11
+                Route::post('import', 'import')->name('import');         // M12
+                Route::get('import', 'etatImport')->name('import.show');
+            });
         });
     });
 });
