@@ -58,9 +58,6 @@ class AuthController extends Controller
         if ($membre === null) {
             throw ErreurApi::une('ERR_INVALID_CREDENTIALS', null, 'Email ou mot de passe incorrect.');
         }
-        if ($membre->estSuspendu()) {
-            throw ErreurApi::une('ERR_ACCOUNT_SUSPENDED', null, 'Ce compte est suspendu.');
-        }
 
         return $this->ouvrirLaSession($membre);
     }
@@ -90,16 +87,19 @@ class AuthController extends Controller
         if ($membre === null) {
             throw ErreurApi::une('ERR_INVALID_CREDENTIALS', null, 'Connexion GitHub expirée, recommencez.');
         }
-        // Suspendu entre le retour de GitHub et l'échange (60 s au plus) : même règle qu'ailleurs.
-        if ($membre->estSuspendu()) {
-            throw ErreurApi::une('ERR_ACCOUNT_SUSPENDED', null, 'Ce compte est suspendu.');
-        }
 
         return $this->ouvrirLaSession($membre);
     }
 
+    /** Les trois chemins (inscription, mot de passe, GitHub) finissent ici : une seule règle pour tous. */
     private function ouvrirLaSession(User $membre): SessionResource
     {
+        // A2 : un compte suspendu n'ouvre jamais de session. Vérifié après le mot de passe ou le code : un
+        // inconnu n'apprend rien. Couvre aussi un membre suspendu entre le retour de GitHub et l'échange.
+        if ($membre->estSuspendu()) {
+            throw ErreurApi::une('ERR_ACCOUNT_SUSPENDED', null, 'Ce compte est suspendu.');
+        }
+
         // Le même événement que la connexion par formulaire : NoterDerniereConnexion note la date (A1).
         event(new Login('sanctum', $membre, remember: false));
 

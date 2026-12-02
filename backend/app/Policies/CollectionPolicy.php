@@ -17,15 +17,21 @@ class CollectionPolicy
 {
     public function view(User $user, Collection $collection): Response
     {
-        return $collection->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
+        return $this->seulementLAuteur($user, $collection);
     }
 
     public function update(User $user, Collection $collection): Response
     {
-        return $collection->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
+        return $this->seulementLAuteur($user, $collection);
     }
 
     public function delete(User $user, Collection $collection): Response
+    {
+        return $this->seulementLAuteur($user, $collection);
+    }
+
+    /** Pas d'exception pour l'administrateur : il modère par le back-office, pas avec les routes du membre. */
+    private function seulementLAuteur(User $user, Collection $collection): Response
     {
         return $collection->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
     }

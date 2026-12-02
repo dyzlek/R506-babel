@@ -24,7 +24,10 @@ class ExigerJetonReseau
         // hash_equals : comparaison en temps constant. Avec ===, le temps de réponse trahirait combien de
         // caractères du début sont justes, et on pourrait deviner le jeton petit à petit.
         // Jeton non configuré chez nous : personne n'entre (on ne compare jamais à une chaîne vide).
-        if (! is_string($attendu) || $attendu === '' || ! is_string($recu) || ! hash_equals($attendu, $recu)) {
+        $configure = is_string($attendu) && $attendu !== '';
+        $valide = $configure && is_string($recu) && hash_equals($attendu, $recu);
+
+        if (! $valide) {
             // Absent, mal formé ou faux : la même réponse, sans dire lequel. WWW-Authenticate dit au client
             // quel type de preuve est attendu (le contrat l'exige sur ce 401).
             throw ErreurApi::une(

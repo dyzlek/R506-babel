@@ -9,6 +9,7 @@ use App\Models\Reglage;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Str;
+use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 use Symfony\Component\HttpFoundation\RedirectResponse as SymfonyRedirect;
@@ -49,38 +50,14 @@ class GithubController extends Controller
             return $this->echec('ERR_OAUTH_FAILED');
         }
 
-        $githubId = (string) $profil->getId();
-        $user = User::query()->where('github_id', $githubId)->first();
+        // Rapprochement par l'identifiant GitHub, stable, jamais par l'email (qui peut changer).
+        $user = User::query()->where('github_id', (string) $profil->getId())->first() ?? $this->inscrire($profil);
 
-        if ($user === null) {
-            $email = $profil->getEmail();
-
-            if ($email === null) {
-                return $this->echec('ERR_OAUTH_NO_EMAIL');
-            }
-
-            // Pas de rapprochement par email : nos emails ne sont jamais vérifiés (vérification écartée
-            // par le CDC), donc rien ne prouve que le compte local appartient à la personne GitHub.
-            // On refuse, et le membre se connecte avec son mot de passe.
-            if (User::query()->where('email', Str::lower($email))->exists()) {
-                return $this->echec('ERR_OAUTH_EMAIL_TAKEN');
-            }
-
-            // Même règle que l'inscription par formulaire (A8).
-            if (! Reglage::inscriptionsOuvertes()) {
-                return $this->echec('ERR_REGISTRATION_CLOSED');
-            }
-
-            $user = new User;
-            $user->pseudo = $this->pseudoLibre((string) ($profil->getNickname() ?? 'membre'));
-            $user->email = Str::lower($email);
-            // Colonne sensible, affectée à la main, jamais par #[Fillable].
-            $user->github_id = $githubId;
-            $user->save();
+        if (is_string($user)) {
+            return $this->echec($user);
         }
-
-        // Même règle que la connexion par mot de passe (VerifierIdentifiants / authenticateUsing).
-        if ($user->suspendu_le !== null) {
+        // Même règle que la connexion par mot de passe.
+        if ($user->estSuspendu()) {
             return $this->echec('ERR_ACCOUNT_SUSPENDED');
         }
 
@@ -88,6 +65,38 @@ class GithubController extends Controller
         // unique (60 s) et l'échange aussitôt contre un jeton (POST /api/v1/app/auth/github). Le code est dans le
         // fragment (#) : le navigateur ne l'envoie à aucun serveur, il ne finit ni dans un journal ni dans un Referer.
         return redirect()->away(config('app.frontend_url').'/connexion/github#code='.$codes->emettre($user));
+    }
+
+    /**
+     * Première connexion avec GitHub : crée le membre, ou renvoie le code d'erreur qui l'en empêche.
+     */
+    private function inscrire(SocialiteUser $profil): User|string
+    {
+        $email = $profil->getEmail();
+        if ($email === null) {
+            return 'ERR_OAUTH_NO_EMAIL';
+        }
+
+        // Pas de rapprochement par email : nos emails ne sont jamais vérifiés (vérification écartée
+        // par le CDC), donc rien ne prouve que le compte local appartient à la personne GitHub.
+        // On refuse, et le membre se connecte avec son mot de passe.
+        if (User::query()->where('email', Str::lower($email))->exists()) {
+            return 'ERR_OAUTH_EMAIL_TAKEN';
+        }
+
+        // Même règle que l'inscription par formulaire (A8).
+        if (! Reglage::inscriptionsOuvertes()) {
+            return 'ERR_REGISTRATION_CLOSED';
+        }
+
+        $user = new User;
+        $user->pseudo = $this->pseudoLibre((string) ($profil->getNickname() ?? 'membre'));
+        $user->email = Str::lower($email);
+        // Colonne sensible, affectée à la main, jamais par #[Fillable].
+        $user->github_id = (string) $profil->getId();
+        $user->save();
+
+        return $user;
     }
 
     /**
