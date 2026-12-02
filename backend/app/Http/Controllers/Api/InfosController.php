@@ -50,9 +50,35 @@ class InfosController extends Controller
                 'import_max_octets' => Contrat::IMPORT_MAX_OCTETS,
             ],
             'reseau' => ['delai_pair_ms' => Contrat::DELAI_PAIR_MS],
-            // Pas encore de serveur temps réel (Reverb) : null, et l'application web interroge
-            // GET /app/recherches-reseau/{identifiant}, comme le prévoit le contrat.
-            'temps_reel' => null,
+            'temps_reel' => $this->tempsReel(),
         ]);
+    }
+
+    /**
+     * Les paramètres de connexion à Reverb (protocole Pusher), lus dans config/broadcasting.php : ce sont ceux que
+     * Laravel utilise pour publier, donc l'application web se branche forcément au même serveur.
+     *
+     * Seule la clé publique de l'application Reverb part : jamais REVERB_APP_SECRET, qui signe les publications.
+     * Sans Reverb (BROADCAST_CONNECTION=log ou null, comme dans les tests), null : l'application web interroge
+     * GET /app/recherches-reseau/{identifiant}, comme le prévoit le contrat.
+     *
+     * @return array{protocole: string, cle: string, hote: string, port: int, tls: bool}|null
+     */
+    private function tempsReel(): ?array
+    {
+        if (config('broadcasting.default') !== 'reverb') {
+            return null;
+        }
+
+        $reverb = config('broadcasting.connections.reverb');
+        $scheme = $reverb['options']['scheme'] ?? 'https';
+
+        return [
+            'protocole' => 'pusher',
+            'cle' => (string) $reverb['key'],
+            'hote' => (string) $reverb['options']['host'],
+            'port' => (int) $reverb['options']['port'],
+            'tls' => $scheme === 'https',
+        ];
     }
 }

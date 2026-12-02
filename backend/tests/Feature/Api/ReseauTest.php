@@ -23,8 +23,10 @@ use App\Models\Reglage;
 use App\Models\TexteBanni;
 use App\Models\User;
 use Babel\Moteur\Moteur;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
@@ -97,6 +99,23 @@ describe('GET /app/infos', function () {
             ->assertJsonPath('limites.duree_lien_visiteur_jours', 30)
             ->assertJsonPath('reseau.delai_pair_ms', 2000)
             ->assertJsonPath('temps_reel', null);
+    });
+
+    it('donne les paramètres de Reverb quand le temps réel est branché, sans jamais le secret', function () {
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'cle-publique',
+            'broadcasting.connections.reverb.secret' => 'secret-qui-ne-sort-pas',
+            'broadcasting.connections.reverb.options.host' => 'babel.example.org',
+            'broadcasting.connections.reverb.options.port' => 443,
+            'broadcasting.connections.reverb.options.scheme' => 'https',
+        ]);
+
+        $reponse = $this->getJson('/api/v1/app/infos')
+            ->assertOk()
+            ->assertJsonPath('temps_reel', ['protocole' => 'pusher', 'cle' => 'cle-publique', 'hote' => 'babel.example.org', 'port' => 443, 'tls' => true]);
+
+        expect($reponse->getContent())->not->toContain('secret-qui-ne-sort-pas');
     });
 
     it('dit si les inscriptions sont fermées (A8)', function () {
@@ -448,5 +467,30 @@ describe('la conversion des adresses importées (M12)', function () {
         dispatch(new ConvertirAdressesImportees);
 
         $this->actingAs($membre, 'sanctum')->getJson('/api/v1/app/moi/import')->assertOk()->assertJsonPath('a_convertir', 1);
+    });
+});
+
+describe('le temps réel est un plus', function () {
+    it('Reverb arrêté : la recherche réseau marche quand même, et l\'erreur va au journal', function () {
+        Exceptions::fake();
+        // Un serveur Reverb qui ne répond pas : rien n'écoute sur le port 1 de la machine.
+        config([
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'cle',
+            'broadcasting.connections.reverb.secret' => 'secret',
+            'broadcasting.connections.reverb.app_id' => '1',
+            'broadcasting.connections.reverb.options.host' => '127.0.0.1',
+            'broadcasting.connections.reverb.options.port' => 1,
+            'broadcasting.connections.reverb.options.scheme' => 'http',
+            'broadcasting.connections.reverb.options.useTLS' => false,
+        ]);
+        pair('eteinte', ['etat' => EtatBibliotheque::HorsLigne]); // personne à interroger : terminee est publié tout de suite
+        $uuid = '7d1e2f3a-4b5c-4d6e-8f90-a1b2c3d4e5f6';
+
+        $this->postJson('/api/v1/app/recherches-reseau', ['identifiant' => $uuid, 'texte' => 'bonjour', 'mode' => 'exact'])
+            ->assertStatus(202);
+
+        $this->getJson('/api/v1/app/recherches-reseau/'.$uuid)->assertOk()->assertJsonPath('etat', 'terminee');
+        Exceptions::assertReported(BroadcastException::class);
     });
 });

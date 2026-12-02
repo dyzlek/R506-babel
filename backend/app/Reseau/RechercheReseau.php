@@ -59,7 +59,7 @@ final class RechercheReseau
         }
 
         if ($etat->estTerminee()) {
-            RechercheReseauTerminee::dispatch($identifiant, 0, 0, $etat->absents); // personne à interroger
+            $this->publier(new RechercheReseauTerminee($identifiant, 0, 0, $etat->absents)); // personne à interroger
         }
         foreach ($interroges as $pair) {
             InterrogerPair::dispatch($identifiant, $pair->id, $locale->texte, $mode);
@@ -100,10 +100,20 @@ final class RechercheReseau
             return;
         }
 
-        ResultatRechercheReseau::dispatch($identifiant, $resultat);
+        $this->publier(new ResultatRechercheReseau($identifiant, $resultat));
         if ($etat->estTerminee()) {
-            RechercheReseauTerminee::dispatch($identifiant, count($etat->interroges), count($etat->ontRepondu()), $etat->sansReponse());
+            $this->publier(new RechercheReseauTerminee($identifiant, count($etat->interroges), count($etat->ontRepondu()), $etat->sansReponse()));
         }
+    }
+
+    /**
+     * Publie un événement sur le WebSocket (Reverb). Le temps réel est un plus : l'état est déjà rangé dans le
+     * cache, et l'application web peut toujours interroger GET /app/recherches-reseau/{identifiant}. Si le serveur
+     * Reverb est arrêté, on note l'erreur dans le journal (report) au lieu de faire échouer la recherche.
+     */
+    private function publier(ResultatRechercheReseau|RechercheReseauTerminee $evenement): void
+    {
+        rescue(fn () => event($evenement), report: true);
     }
 
     /**

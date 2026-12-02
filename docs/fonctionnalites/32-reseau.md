@@ -16,7 +16,7 @@
 | Convertir les adresses importées, `GET /app/moi/import` | `ConvertirAdressesImportees` | M12 |
 | Textes bannis dans les pages des pairs, passage d'un lien court chez un pair | `Moderation`, `LienCourtController` | #35, V11 |
 
-Les **55 routes du contrat** sont écrites (`A_VENIR` est vide dans `ContratTest`). 520 tests verts, PHPStan sans erreur. Essai en HTTP sur un vrai serveur : il a trouvé un bug que les tests ne voyaient pas (voir « Cache » plus bas).
+Les **55 routes du contrat** sont écrites (`A_VENIR` est vide dans `ContratTest`). 522 tests verts, PHPStan sans erreur. Essai en HTTP sur un vrai serveur : il a trouvé un bug que les tests ne voyaient pas (voir « Cache » plus bas).
 
 ## Pour le lancer
 
@@ -24,6 +24,7 @@ Les **55 routes du contrat** sont écrites (`A_VENIR` est vide dans `ContratTest
 php artisan queue:work        # les tâches : un pair par tâche, la conversion des imports
 php artisan schedule:work     # toutes les 5 minutes : annonce et contrôle des pairs
 php artisan reseau:annoncer   # s'annoncer tout de suite au démarrage
+php artisan reverb:start      # le temps réel (port 8080)
 ```
 
 Dans le `.env` : `APP_URL` = l'URL publique (ngrok), `BABEL_SECRET_ANNONCE` (affiché une fois par l'annuaire), `BABEL_JETON_RESEAU`. Le secret ne circule jamais entre pairs, et la commande ne l'affiche jamais, même quand l'annonce échoue.
@@ -69,7 +70,18 @@ Les choix :
 - **Une seule tentative** par tâche : rejouer une recherche 2 minutes plus tard n'aurait plus de sens pour la personne qui attend.
 - **Identifiant déjà pris : 409**. `Cache::add` (et pas `put`) fait gagner une seule demande si deux arrivent ensemble.
 - **Parallélisme** : avec un seul `queue:work`, les pairs sont interrogés l'un après l'autre (2 s au plus chacun). Avec plusieurs, en même temps. Question d'oral possible : pourquoi pas `Http::pool` dans une seule tâche ? Ce serait plus rapide avec un seul worker, mais le contrat et le livrable 4 parlent d'une tâche par pair, qui publie dès qu'elle a fini.
-- **Temps réel** : les événements sont écrits (`ShouldBroadcastNow`, canal public `recherche-reseau.{identifiant}`, `broadcastAs` `resultat` et `terminee`). Reverb n'est pas encore installé, donc `temps_reel` vaut `null` dans `GET /app/infos`, et l'application web interroge `GET /app/recherches-reseau/{identifiant}`, comme le prévoit le contrat.
+- **Temps réel** : voir la section suivante.
+
+### Le temps réel : Reverb
+
+Installé avec `php artisan install:broadcasting --reverb --without-node` (sans la partie JavaScript : Echo ira dans l'application Angular). Le serveur se lance avec `php artisan reverb:start`.
+
+- **Les événements** : `ShouldBroadcastNow`, canal public `recherche-reseau.{identifiant}`, `broadcastAs` `resultat` et `terminee` (contrat). *Now* : publiés tout de suite depuis la tâche du pair, sans repasser par la file.
+- **Canal public, aucune règle à écrire dans `routes/channels.php`** : l'identifiant est un UUID v4 tiré par l'application web, impossible à deviner, et la recherche n'a rien de privé. Un canal privé demanderait une authentification du WebSocket pour rien.
+- **`temps_reel` dans `GET /app/infos`** : lu dans `config/broadcasting.php`, la configuration que Laravel utilise pour publier. L'application web se branche donc forcément au même serveur. Seule la **clé publique** (`REVERB_APP_KEY`) part ; le **secret** (`REVERB_APP_SECRET`) signe les publications et ne sort jamais du serveur (un test le vérifie). `null` si `BROADCAST_CONNECTION` n'est pas `reverb` (les tests, ou un serveur sans Reverb).
+- **Le temps réel est un plus, pas une condition** : l'état est d'abord rangé dans le cache, puis publié. Si Reverb est arrêté, la publication échoue : `rescue()` note l'erreur dans le journal au lieu de faire échouer la tâche, et l'application web peut toujours relire `GET /app/recherches-reseau/{identifiant}`. Sans ça, Reverb arrêté = recherche réseau en panne. Un test le vérifie avec un Reverb injoignable.
+- **Essai réel (2 déc.)** : un petit client WebSocket (protocole Pusher) abonné au canal a reçu `resultat` pour `floryen-duflot05` (trouvé), `resultat` pour `maxens-babel` (sans réponse), puis `terminee`.
+- **Hôte** : `localhost:8080`. Le WebSocket n'est pas passé par ngrok (un seul tunnel gratuit, sur le port 8000) : c'est l'application web qui s'y branche, et elle tourne sur la même machine. En production, il faudrait un hôte public et `wss://` (`REVERB_SCHEME=https`).
 
 ### Le cache : le bug trouvé en HTTP réel
 
@@ -104,12 +116,11 @@ Le passage est maintenant vérifié dans la page lue chez le pair. Si le pair ne
 
 ## Tests
 
-`tests/Feature/Api/ReseauTest.php` (34 tests) et `tests/Feature/AnnuaireTest.php` (7 tests). Les pairs et l'annuaire sont simulés avec `Http::fake()`.
+`tests/Feature/Api/ReseauTest.php` (36 tests, dont 2 pour Reverb) et `tests/Feature/AnnuaireTest.php` (7 tests). Les pairs et l'annuaire sont simulés avec `Http::fake()`.
 
 `TestCase` appelle maintenant `Http::preventStrayRequests()` : un appel non simulé fait échouer le test. Avant, un ancien test appelait vraiment `https://babel-N.example.org`.
 
 ## Reste à faire
 
-- **S'annoncer pour de vrai** : remplir `BABEL_SECRET_ANNONCE`, mettre l'URL ngrok dans `APP_URL`, lancer `reseau:annoncer`, puis le testeur sur mrll.fr/babel.
-- **Reverb** (temps réel) : installer, remplir `temps_reel` dans `GET /app/infos`.
+- ~~S'annoncer pour de vrai, le testeur~~ : fait le 2 décembre (62/62).
 - `ReverifierPublications` (chaque nuit) ne relit encore que nos pages publiées. Une page d'un pair est vérifiée au moment de publier, pas la nuit.

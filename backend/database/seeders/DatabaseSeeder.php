@@ -105,10 +105,21 @@ class DatabaseSeeder extends Seeder
         $traite->traitePar()->associate($admin);
         $traite->forceFill(['statut' => StatutSignalement::Rejete, 'traite_le' => now()])->save();
 
-        // Règles 16 et 17 : un texte banni ici (appliqué) et un relevé chez un pair (proposé).
-        TexteBanni::factory()->for($ici, 'origine')->create();
-        TexteBanni::factory()->for($pair, 'origine')
-            ->create(['statut' => StatutTexteBanni::Propose, 'decide_le' => null]);
+        // Règles 16 et 17 : un texte banni ici (appliqué) et un relevé chez un pair (proposé). Des textes lisibles
+        // et marqués « exemple » : un texte appliqué est publié aux pairs (GET /textes-bannis). Avant de rejoindre
+        // le vrai réseau, le lever dans le back-office (/admin/textes-bannis).
+        TexteBanni::factory()->for($ici, 'origine')->create([
+            'texte' => 'exemple de texte banni',
+            'empreinte' => TexteBanni::empreinteDe('exemple de texte banni'),
+            'motif' => 'Exemple des données de démonstration.',
+        ]);
+        TexteBanni::factory()->for($pair, 'origine')->create([
+            'texte' => 'exemple de texte propose par un pair',
+            'empreinte' => TexteBanni::empreinteDe('exemple de texte propose par un pair'),
+            'motif' => 'Exemple des données de démonstration.',
+            'statut' => StatutTexteBanni::Propose,
+            'decide_le' => null,
+        ]);
 
         Recherche::factory()->count(3)->for($testeur)->create();
 

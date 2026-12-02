@@ -7,7 +7,7 @@
     },
     "servers": [
         {
-            "url": "http://localhost:8000/api/v1"
+            "url": "https://nonvasculous-aida-unsensate.ngrok-free.dev/api/v1"
         }
     ],
     "paths": {
@@ -1956,8 +1956,35 @@
                                             ]
                                         },
                                         "temps_reel": {
-                                            "type": "null",
-                                            "description": "Pas encore de serveur temps r\u00e9el (Reverb) : null, et l'application web interroge\nGET /app/recherches-reseau/{identifiant}, comme le pr\u00e9voit le contrat."
+                                            "type": [
+                                                "object",
+                                                "null"
+                                            ],
+                                            "properties": {
+                                                "protocole": {
+                                                    "type": "string",
+                                                    "const": "pusher"
+                                                },
+                                                "cle": {
+                                                    "type": "string"
+                                                },
+                                                "hote": {
+                                                    "type": "string"
+                                                },
+                                                "port": {
+                                                    "type": "integer"
+                                                },
+                                                "tls": {
+                                                    "type": "boolean"
+                                                }
+                                            },
+                                            "required": [
+                                                "protocole",
+                                                "cle",
+                                                "hote",
+                                                "port",
+                                                "tls"
+                                            ]
                                         }
                                     },
                                     "required": [

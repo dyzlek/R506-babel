@@ -1,6 +1,6 @@
 # backend : serveur de la bibliothèque (R5.06)
 
-Laravel 13, PHP 8.3+ avec les extensions **GMP** et **intl**, SQLite. API REST qui suit le [contrat commun](../docs/contrat/openapi.yaml), jetons Sanctum, back-office Filament, tests Pest, client réseau. Moteur fourni : `but-mmi-beziers/babel-moteur`. À venir : Reverb.
+Laravel 13, PHP 8.3+ avec les extensions **GMP** et **intl**, SQLite. API REST qui suit le [contrat commun](../docs/contrat/openapi.yaml), jetons Sanctum, back-office Filament, tests Pest, client réseau, temps réel avec Reverb. Moteur fourni : `but-mmi-beziers/babel-moteur`.
 
 Créé le 17 novembre 2026 avec la commande du tuto :
 
@@ -52,9 +52,10 @@ Puis, en plus du serveur (`php artisan serve`) :
 php artisan reseau:annoncer   # s'annoncer tout de suite, et recevoir la liste des pairs
 php artisan queue:work        # les tâches de fond : recherche réseau (une tâche par pair), conversion des imports
 php artisan schedule:work     # toutes les 5 minutes : annonce et contrôle des pairs
+php artisan reverb:start      # le temps réel (WebSocket, port 8080) : résultats de la recherche réseau au fil de l'eau
 ```
 
-Sans `queue:work`, une recherche réseau reste « en cours ». Sans `schedule:work`, les pairs ne sont plus vus en ligne au bout de 15 minutes. Le détail : [fiche 32](../docs/fonctionnalites/32-reseau.md).
+Sans `queue:work`, une recherche réseau reste « en cours ». Sans `reverb:start`, elle marche quand même : l'application web relit son état (`GET /app/recherches-reseau/{identifiant}`). Sans `schedule:work`, les pairs ne sont plus vus en ligne au bout de 15 minutes. Le détail : [fiche 32](../docs/fonctionnalites/32-reseau.md).
 
 Avant d'ouvrir le serveur avec ngrok : `APP_DEBUG=false`, sinon les erreurs 500 montrent des détails du serveur, et un nouveau mot de passe pour les comptes de démo.
 

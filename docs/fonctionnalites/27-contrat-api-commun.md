@@ -10,7 +10,7 @@ Le contrat **v1.1.0** est dans [`docs/contrat/openapi.yaml`](../contrat/openapi.
 | Porte application (`/api/v1/app`) | 47 | 47 | 0 |
 | **Total** | **55** | **55** | **0** |
 
-Les 9 dernières routes et le client réseau sont décrits dans la [fiche 32](32-reseau.md). Les 55 routes sont alignées : chemins, formats, statuts, codes d'erreur et limites. Les tests comparent chacune de leurs réponses au contrat. **Le testeur de la plateforme n'a pas encore été lancé** : il faut d'abord s'annoncer à l'annuaire ([annuaire et testeur](../contrat/annuaire-et-testeur.md)).
+Les 9 dernières routes et le client réseau sont décrits dans la [fiche 32](32-reseau.md). Les 55 routes sont alignées : chemins, formats, statuts, codes d'erreur et limites. Les tests comparent chacune de leurs réponses au contrat. **Testeur de la plateforme, passage n° 10 du 2 décembre à 10 h 27 : 62 vérifications sur 62, note C1 estimée 5 / 5** (30/30 porte réseau, 32/32 porte application, 76 requêtes, 20 s), contre https://nonvasculous-aida-unsensate.ngrok-free.dev ([annuaire et testeur](../contrat/annuaire-et-testeur.md)). La note officielle sera recalculée sur le commit du tag r506.
 
 Contrôle anti-pièges du fichier : aucun caractère invisible, aucun commentaire caché, et les descriptions sont identiques au texte affiché sur la page. Il ne reprend aucune des consignes cachées du PDF du cahier des charges.
 
@@ -56,7 +56,7 @@ Ce que ces tests **ne prouvent pas** : le *sens* des réponses (un score faux ma
 | ★ | Route | Ce qu'il faut | Besoin de l'annuaire |
 |---|---|---|---|
 | ★ | `POST /api/v1/lectures` | de 1 à 50 adresses en un appel : `texte` ou `erreurs` pour chacune, dans l'ordre, toujours 200 | non |
-| ★ | `GET /app/infos` | identité, inscriptions, constantes du moteur, limites, `reseau`, `temps_reel` (`null` sans Reverb) | non |
+| ★ | `GET /app/infos` | identité, inscriptions, constantes du moteur, limites, `reseau`, `temps_reel` (paramètres de Reverb, `null` si `BROADCAST_CONNECTION` n'est pas `reverb`) | non |
 | ★ | `POST /app/recherches-reseau` | 202, le résultat d'ici, et une tâche par pair en ligne (#33) | oui |
 | ★ | `GET /app/recherches-reseau/{identifiant}` | l'état de la recherche, gardé 10 minutes en **cache**, pas en base | oui |
 |   | `GET /app/bibliotheques` | la nôtre en premier, sans appel réseau | oui |
@@ -94,5 +94,5 @@ Le seed crée une collection publique, dont le testeur a besoin, et **un seul fa
 ## F. La suite
 
 1. ~~`POST /lectures`, `GET /app/infos`, la recherche réseau, le client réseau, les autres routes~~ : faits le 2 décembre.
-2. S'annoncer à l'annuaire (`BABEL_SECRET_ANNONCE`, `APP_URL` = ngrok, `php artisan reseau:annoncer`), lancer le testeur et corriger jusqu'au vert.
-3. Reverb. En attendant, `temps_reel` vaut `null`, et `GET /app/recherches-reseau/{identifiant}` suffit (le contrat le prévoit).
+2. ~~S'annoncer à l'annuaire, lancer le testeur~~ : fait le 2 décembre, 62/62.
+3. ~~Reverb~~ : fait le 2 décembre ([fiche 32](32-reseau.md), « Le temps réel »).
