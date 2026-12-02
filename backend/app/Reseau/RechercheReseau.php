@@ -38,7 +38,7 @@ final class RechercheReseau
 
         $locale = $this->recherche->chercher($texte, $mode);
 
-        $pairs = Bibliotheque::query()->connues()->where('est_locale', false)->orderBy('identifiant')->get();
+        $pairs = Bibliotheque::query()->pairs()->get();
         [$interroges, $absents] = $pairs->partition(fn (Bibliotheque $pair) => $pair->estInterrogeable());
 
         $etat = new EtatRechercheReseau(

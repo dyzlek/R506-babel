@@ -5,6 +5,7 @@ namespace App\Reseau;
 use App\Babel\Contrat;
 use App\Enums\EtatBibliotheque;
 use App\Models\Bibliotheque;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -103,13 +104,10 @@ final class Annuaire
         }
 
         $nom = $pair['nom'] ?? null;
-        $annonce = $pair['derniere_annonce_le'] ?? null;
         $bibliotheque->fill([
             'nom' => is_string($nom) && $nom !== '' ? mb_substr($nom, 0, Contrat::NOM_BIBLIOTHEQUE_MAX) : ($bibliotheque->nom ?? $identifiant),
             'url_actuelle' => rtrim($url, '/'),
-            // « en_ligne » de l'annuaire = annoncé depuis moins de 15 minutes : on garde la date, et on refait le calcul.
-            'vue_annuaire_le' => (is_string($annonce) ? rescue(fn () => Carbon::parse($annonce), report: false) : null)
-                ?? (($pair['en_ligne'] ?? false) === true ? now() : $bibliotheque->vue_annuaire_le),
+            'vue_annuaire_le' => $this->derniereAnnonce($pair) ?? $bibliotheque->vue_annuaire_le,
         ]);
         // Nouveau pair, ou nouvelle URL (ngrok redémarré) : ce qu'on savait de l'ancienne adresse ne vaut plus.
         if (! $bibliotheque->exists || $bibliotheque->isDirty('url_actuelle')) {
@@ -118,5 +116,19 @@ final class Annuaire
         $bibliotheque->save();
 
         return true;
+    }
+
+    /**
+     * « en_ligne » de l'annuaire = annoncé depuis moins de 15 minutes : on garde la date, et on refait le calcul
+     * nous-mêmes (Bibliotheque::estInterrogeable). Date absente ou illisible : « en_ligne » seul vaut maintenant.
+     *
+     * @param  array<mixed>  $pair
+     */
+    private function derniereAnnonce(array $pair): ?CarbonInterface
+    {
+        $annonce = $pair['derniere_annonce_le'] ?? null;
+        $date = is_string($annonce) ? rescue(fn () => Carbon::parse($annonce), report: false) : null;
+
+        return $date ?? (($pair['en_ligne'] ?? false) === true ? now() : null);
     }
 }

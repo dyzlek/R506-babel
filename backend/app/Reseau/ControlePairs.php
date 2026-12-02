@@ -26,7 +26,7 @@ final class ControlePairs
     /** @return array{en_ligne: int, en_echec: int} */
     public function controler(): array
     {
-        $pairs = Bibliotheque::query()->connues()->where('est_locale', false)->get()->keyBy('identifiant');
+        $pairs = Bibliotheque::query()->pairs()->get()->keyBy('identifiant');
         if ($pairs->isEmpty()) {
             return ['en_ligne' => 0, 'en_echec' => 0];
         }

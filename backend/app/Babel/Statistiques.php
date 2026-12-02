@@ -70,7 +70,7 @@ final class Statistiques
      */
     public function reseau(): array
     {
-        $pairs = Bibliotheque::query()->connues()->where('est_locale', false)->get(['etat', 'cle_changee_le']);
+        $pairs = Bibliotheque::query()->pairs()->get(['etat', 'cle_changee_le']);
 
         return [
             'connus' => $pairs->count(),

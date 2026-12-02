@@ -31,8 +31,8 @@ final class ReleveTextesBannis
             return $bilan; // sans jeton réseau, la route des pairs nous répondrait 401 : on n'essaie pas.
         }
 
-        $pairs = Bibliotheque::query()->connues()->where('est_locale', false)->orderBy('identifiant')->get();
-        foreach ($pairs->filter(fn (Bibliotheque $pair) => $pair->estInterrogeable()) as $pair) {
+        $pairs = Bibliotheque::query()->pairs()->get()->filter(fn (Bibliotheque $pair) => $pair->estInterrogeable());
+        foreach ($pairs as $pair) {
             $bilan['pairs']++;
             try {
                 $liste = $this->client->lire($pair, '/textes-bannis', 'ListeTextesBannis', jetonReseau: $jeton);

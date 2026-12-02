@@ -44,13 +44,14 @@ class InterrogerPair implements ShouldQueue
 
         try {
             $reponse = $client->envoyer($pair, '/recherches', 'ResultatRecherche', ['texte' => $this->texte, 'mode' => $this->mode]);
-            $resultat = ['statut' => 'trouve', 'adresse' => $reponse['adresse'], 'texte_normalise' => $reponse['texte_normalise']];
         } catch (ErreurApi $erreur) {
             // 429 chez lui : occupé, ce n'est pas un échec. Le reste (éteint, trop lent, hors contrat) : sans réponse.
-            $resultat = ['statut' => $erreur->code() === 'ERR_PEER_BUSY' ? 'occupe' : 'sans_reponse', 'adresse' => null, 'texte_normalise' => null];
+            $this->ranger($recherches, $pair, $erreur->code() === 'ERR_PEER_BUSY' ? 'occupe' : 'sans_reponse');
+
+            return;
         }
 
-        $recherches->ajouter($this->recherche, ['bibliotheque' => $pair->identifiant, ...$resultat, 'recu_le' => now()->toIso8601String()]);
+        $this->ranger($recherches, $pair, 'trouve', $reponse['adresse'], $reponse['texte_normalise']);
     }
 
     /** Une panne imprévue (base, cache…) : le pair compte comme sans réponse, et la recherche peut se terminer. */
@@ -58,13 +59,19 @@ class InterrogerPair implements ShouldQueue
     {
         $pair = Bibliotheque::query()->find($this->pairId);
         if ($pair !== null) {
-            app(RechercheReseau::class)->ajouter($this->recherche, [
-                'bibliotheque' => $pair->identifiant,
-                'statut' => 'sans_reponse',
-                'adresse' => null,
-                'texte_normalise' => null,
-                'recu_le' => now()->toIso8601String(),
-            ]);
+            $this->ranger(app(RechercheReseau::class), $pair, 'sans_reponse');
         }
+    }
+
+    /** Le résultat d'un pair, au format ResultatPair du contrat. */
+    private function ranger(RechercheReseau $recherches, Bibliotheque $pair, string $statut, mixed $adresse = null, mixed $texteNormalise = null): void
+    {
+        $recherches->ajouter($this->recherche, [
+            'bibliotheque' => $pair->identifiant,
+            'statut' => $statut,
+            'adresse' => $adresse,
+            'texte_normalise' => $texteNormalise,
+            'recu_le' => now()->toIso8601String(),
+        ]);
     }
 }
