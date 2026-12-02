@@ -80,7 +80,7 @@ class AnnotationController extends Controller
         $annotation->load(['user', 'adresse.bibliotheque']);
 
         if ($annotation->est_publique) {
-            $moderation->verifierAvantPublication($annotation->adresse);
+            $moderation->verifier($annotation->adresse);
         }
 
         return new AnnotationResource($annotation);

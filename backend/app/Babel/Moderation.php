@@ -24,6 +24,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Une page d'une AUTRE bibliothèque ne se lit que chez elle (POST /lectures, App\Reseau\LecteurPages). Si elle
  * ne répond pas, on ne peut rien conclure : la marque de l'adresse reste telle qu'elle était.
+ *
+ * Le fichier a deux parties : les décisions de l'administrateur, puis la vérification des pages.
  */
 final class Moderation
 {
@@ -32,6 +34,8 @@ final class Moderation
         private readonly Normaliseur $normaliseur,
         private readonly LecteurPages $lecteur,
     ) {}
+
+    /* ---------- Les décisions de l'administrateur (back-office) ---------- */
 
     /**
      * A5 : déclarer un texte banni ici. Normalisé (règle 16 : stocké en clair, normalisé), appliqué tout
@@ -42,11 +46,11 @@ final class Moderation
     {
         $normalise = $this->normaliseur->normaliser($texte);
         if ($normalise === '' || mb_strlen($normalise) > Moteur::LONGUEUR_PAGE) {
-            throw new ErreurApi([[
-                'code' => $normalise === '' ? 'ERR_EMPTY_QUERY' : 'ERR_TEXT_TOO_LONG',
-                'champ' => 'texte',
-                'message' => 'Un texte banni fait de 1 à 3 200 caractères une fois normalisé.',
-            ]]);
+            throw ErreurApi::une(
+                $normalise === '' ? 'ERR_EMPTY_QUERY' : 'ERR_TEXT_TOO_LONG',
+                'texte',
+                'Un texte banni fait de 1 à 3 200 caractères une fois normalisé.',
+            );
         }
 
         $banni = TexteBanni::query()->firstOrNew(['empreinte' => TexteBanni::empreinteDe($normalise)]);
@@ -69,13 +73,12 @@ final class Moderation
     {
         $banni->forceFill(['statut' => StatutTexteBanni::Applique, 'decide_le' => now()])->save();
 
-        $ici = Bibliotheque::locale();
         $empreintes = array_map(
             fn (string $mode) => Adresse::empreinteDe($this->moteur->chercher($banni->texte, $mode)),
             ['exact', 'bruit'],
         );
         Adresse::query()
-            ->where('bibliotheque_id', $ici->id)
+            ->where('bibliotheque_id', Bibliotheque::locale()->id)
             ->whereIn('empreinte', $empreintes)
             ->whereNull('texte_banni_id') // règle 18 : le premier texte trouvé suffit
             ->update(['texte_banni_id' => $banni->id]);
@@ -104,17 +107,34 @@ final class Moderation
     }
 
     /**
+     * A7 : avant d'appliquer un texte proposé, montrer ce qui serait masqué (étape 4 de la modération en
+     * réseau) : le nombre de nos pages désignées par un contenu publié qui le contiennent. Rien n'est écrit.
+     */
+    public function apercu(TexteBanni $banni): int
+    {
+        return $this->adressesPubliees()
+            ->filter(fn (Adresse $adresse) => collect($this->lecteur->lire($this->pagesDe($adresse)))
+                ->contains(fn (?string $texte) => $this->contient($texte, $banni)))
+            ->count();
+    }
+
+    /* ---------- La vérification des pages ---------- */
+
+    /**
      * Revérifie une adresse : la marque du premier texte appliqué trouvé dans sa page, ou retire la marque.
-     * Une page d'un pair qui ne répond pas ne se vérifie pas : sa marque reste telle quelle.
+     * Sert à la publication (annotation, collection, lien court), au rejet d'un texte et à la tâche de nuit.
      */
     public function verifier(Adresse $adresse): void
     {
-        $textes = $this->textesDe($adresse);
-        if (in_array(null, $textes, true)) {
+        $appliques = $this->appliques();
+        $textes = $this->textesDe($adresse, $appliques);
+
+        $illisible = in_array(null, $textes, true); // un pair n'a pas répondu : on ne peut rien conclure
+        if ($illisible) {
             return;
         }
 
-        $trouve = $this->premierDans($textes);
+        $trouve = $this->premierDans($textes, $appliques);
         if ($trouve?->id !== $adresse->texte_banni_id) {
             $adresse->forceFill(['texte_banni_id' => $trouve?->id])->save();
         }
@@ -126,7 +146,9 @@ final class Moderation
      */
     public function texteBanniDans(Adresse $adresse): ?TexteBanni
     {
-        return $this->premierDans($this->textesDe($adresse));
+        $appliques = $this->appliques();
+
+        return $this->premierDans($this->textesDe($adresse, $appliques), $appliques);
     }
 
     /**
@@ -146,72 +168,15 @@ final class Moderation
 
         return array_map(
             fn (?string $texte): bool => $texte !== null
-                && $appliques->doesntContain(fn (TexteBanni $banni) => str_contains($texte, $banni->texte)),
+                && $appliques->doesntContain(fn (TexteBanni $banni) => $this->contient($texte, $banni)),
             $this->lecteur->lire($pages),
         );
     }
 
-    /**
-     * Le texte des pages d'une adresse (une page, ou les 410 d'un livre), d'ici ou d'ailleurs. Rien n'est lu s'il
-     * n'y a aucun texte appliqué. null pour une page illisible (pair injoignable).
-     *
-     * @return list<string|null>
-     */
-    private function textesDe(Adresse $adresse): array
+    /** La tâche de nuit (ReverifierPublications) : revérifie tout ce qui est publié. Renvoie le nombre d'adresses. */
+    public function toutReverifier(): int
     {
-        if ($this->appliques()->isEmpty()) {
-            return [];
-        }
-
-        $adresse->loadMissing('bibliotheque');
-        $livre = Adresse::livreDe($adresse->ecriture());
-        // Sans numéro de page, c'est un livre (estUnLivre) : ses 410 pages.
-        $numeros = $adresse->page === null ? range(1, Moteur::PAGES) : [$adresse->page];
-
-        return array_values($this->lecteur->lire(array_map(
-            fn (int $numero) => new PageDesignee($adresse->bibliotheque->identifiant, $livre.':'.$numero),
-            $numeros,
-        )));
-    }
-
-    /**
-     * Le premier texte appliqué contenu dans l'un de ces textes de page.
-     *
-     * @param  list<string|null>  $textes
-     */
-    private function premierDans(array $textes): ?TexteBanni
-    {
-        $appliques = $textes === [] ? collect() : $this->appliques(); // une requête, pas une par page
-        foreach ($textes as $texte) {
-            foreach ($appliques as $banni) {
-                if ($texte !== null && str_contains($texte, $banni->texte)) {
-                    return $banni;
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * A7 : avant d'appliquer un texte proposé, montrer ce qui serait masqué (étape 4 de la modération en
-     * réseau) : le nombre de nos pages désignées par un contenu publié qui le contiennent. Rien n'est écrit.
-     */
-    public function apercu(TexteBanni $banni): int
-    {
-        return $this->adressesPubliees()
-            ->filter(function (Adresse $adresse) use ($banni): bool {
-                $livre = Adresse::livreDe($adresse->ecriture());
-                $pages = $adresse->estUnLivre() ? range(1, Moteur::PAGES) : [$adresse->page];
-                foreach ($pages as $numero) {
-                    if (str_contains($this->moteur->lire($livre.':'.$numero), $banni->texte)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            })
-            ->count();
+        return $this->adressesPubliees()->each(fn (Adresse $adresse) => $this->verifier($adresse))->count();
     }
 
     /**
@@ -222,10 +187,8 @@ final class Moderation
      */
     public function adressesPubliees(): Collection
     {
-        $ici = Bibliotheque::locale();
-
         return Adresse::query()
-            ->where('bibliotheque_id', $ici->id)
+            ->where('bibliotheque_id', Bibliotheque::locale()->id)
             ->where(fn (Builder $q) => $q
                 ->whereHas('annotations', fn (Builder $a) => $a->where('est_publique', true))
                 ->orWhereHas('collections', fn (Builder $c) => $c->where('est_publique', true))
@@ -234,27 +197,62 @@ final class Moderation
             ->get();
     }
 
-    /** @return Collection<int, TexteBanni> */
+    /* ---------- Les outils internes ---------- */
+
+    /**
+     * Les textes bannis appliqués chez nous, lus une seule fois par vérification.
+     *
+     * @return Collection<int, TexteBanni>
+     */
     private function appliques(): Collection
     {
         return TexteBanni::query()->where('statut', StatutTexteBanni::Applique)->orderBy('id')->get();
     }
 
-    /** Pour les contrôleurs : vérifier ce qu'on publie vers une adresse (annotation, collection, lien court). */
-    public function verifierAvantPublication(Adresse $adresse): void
+    /**
+     * Les pages d'une adresse : la page elle-même, ou les 410 d'un livre. Le seul endroit qui le calcule.
+     *
+     * @return list<PageDesignee>
+     */
+    private function pagesDe(Adresse $adresse): array
     {
         $adresse->loadMissing('bibliotheque');
-        $this->verifier($adresse);
+        $livre = Adresse::livreDe($adresse->ecriture());
+        $numeros = $adresse->estUnLivre() ? range(1, Moteur::PAGES) : [(int) $adresse->page];
+
+        return array_map(
+            fn (int $numero) => new PageDesignee($adresse->bibliotheque->identifiant, $livre.':'.$numero),
+            $numeros,
+        );
     }
 
-    /** Pratique pour la tâche de fond et les tests. */
-    public function toutReverifier(): int
+    /**
+     * Le texte des pages d'une adresse, d'ici ou d'ailleurs (null pour une page illisible : pair injoignable).
+     * Sans texte banni appliqué, rien à chercher : on ne lit rien.
+     *
+     * @param  Collection<int, TexteBanni>  $appliques
+     * @return list<string|null>
+     */
+    private function textesDe(Adresse $adresse, Collection $appliques): array
     {
-        $adresses = $this->adressesPubliees();
-        foreach ($adresses as $adresse) {
-            $this->verifier($adresse);
-        }
+        return $appliques->isEmpty() ? [] : array_values($this->lecteur->lire($this->pagesDe($adresse)));
+    }
 
-        return $adresses->count();
+    /**
+     * Le premier texte appliqué présent dans l'une de ces pages, ou null.
+     *
+     * @param  list<string|null>  $textes
+     * @param  Collection<int, TexteBanni>  $appliques
+     */
+    private function premierDans(array $textes, Collection $appliques): ?TexteBanni
+    {
+        return $appliques->first(fn (TexteBanni $banni) => collect($textes)
+            ->contains(fn (?string $texte) => $this->contient($texte, $banni)));
+    }
+
+    /** Une page contient-elle ce texte banni ? Une page illisible (null) ne contient rien. */
+    private function contient(?string $texte, TexteBanni $banni): bool
+    {
+        return $texte !== null && str_contains($texte, $banni->texte);
     }
 }
