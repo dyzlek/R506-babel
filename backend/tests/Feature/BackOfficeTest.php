@@ -41,6 +41,11 @@ describe('accès au back-office', function () {
         $this->get('/admin')->assertRedirect('/admin/login');
     });
 
+    test("l'ancienne adresse /login mène à la connexion du back-office", function () {
+        $this->get('/login')->assertRedirect('/admin/login');
+        $this->get('/admin/login')->assertOk();
+    });
+
     test('un admin suspendu n\'entre plus', function () {
         $this->admin->forceFill(['suspendu_le' => now()])->save();
 
