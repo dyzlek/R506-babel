@@ -14,16 +14,33 @@ final class Contrat
     /** Version du contrat que nous respectons, publiée avec l'identité (B6). */
     public const VERSION = '1.1.0';
 
+    /* ---------- Formats ---------- */
+
     /** IdentifiantBibliotheque : 2 à 32 caractères, minuscules, chiffres et tirets. */
     public const IDENTIFIANT = '/\A[a-z0-9][a-z0-9-]{1,31}\z/';
+
+    /** IdentifiantRecherche : un UUID v4 tiré par l'application web. */
+    public const UUID_V4 = '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
+
+    /* ---------- Listes : 20 éléments par lot, 50 au plus ---------- */
 
     public const TAILLE_LOT = 20;
 
     public const TAILLE_LOT_MAX = 50;
 
+    /** POST /lectures : de 1 à 50 adresses par appel. */
+    public const LECTURES_MAX = 50;
+
+    /* ---------- Comptes ---------- */
+
     public const PSEUDO_MAX = 30;
 
     public const MOT_DE_PASSE_MIN = 8;
+
+    /** 10 Mo. */
+    public const IMPORT_MAX_OCTETS = 10_485_760;
+
+    /* ---------- Longueur de ce que publient les membres et l'administrateur ---------- */
 
     public const TITRE_MARQUE_PAGE_MAX = 100;
 
@@ -42,8 +59,7 @@ final class Contrat
 
     public const DESCRIPTION_BIBLIOTHEQUE_MAX = 1000;
 
-    /** 10 Mo. */
-    public const IMPORT_MAX_OCTETS = 10_485_760;
+    /* ---------- Réseau ---------- */
 
     /** A10 : chaque bibliothèque choisit son quota, mais accepte au moins 60 requêtes par minute et par IP. */
     public const QUOTA_MIN_PAR_MINUTE = 60;
@@ -57,12 +73,6 @@ final class Contrat
     /** Annuaire : un pair est en ligne s'il s'est annoncé depuis moins de 15 minutes. */
     public const ANNONCE_VALABLE_MINUTES = 15;
 
-    /** POST /lectures : de 1 à 50 adresses par appel. */
-    public const LECTURES_MAX = 50;
-
     /** L'état d'une recherche réseau reste lisible au moins 10 minutes (on le garde un peu plus). */
     public const RECHERCHE_RESEAU_MINUTES = 15;
-
-    /** IdentifiantRecherche : un UUID v4 tiré par l'application web. */
-    public const UUID_V4 = '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
 }

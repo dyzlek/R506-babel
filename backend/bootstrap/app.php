@@ -43,7 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // … et au format du contrat, { "erreurs": [...] }. La traduction est dans ErreurApi::depuis().
         $exceptions->render(fn (Throwable $e, Request $request) => $surLApi($request)
-            ? ErreurApi::depuis($e, $request)?->reponse()
+            ? ErreurApi::depuis($e, $request)?->render()
             : null);
 
         // Une erreur du client n'a rien à faire dans le journal. Un oubli chez nous (ERR_INVALID_ALPHABET), si.
