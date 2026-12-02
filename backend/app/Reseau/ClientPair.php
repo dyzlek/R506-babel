@@ -113,29 +113,17 @@ final class ClientPair
         }
 
         if ($reponse->status() === 429) {
-            // Occupé : pas un échec, le compteur ne bouge pas. On transmet son Retry-After s'il en donne un.
-            $attente = (int) $reponse->header('Retry-After');
-
-            throw ErreurApi::une(
-                'ERR_PEER_BUSY',
-                'bibliotheque',
-                'La bibliothèque '.$pair->identifiant.' est occupée, réessayez plus tard.',
-                $attente >= 1 ? ['Retry-After' => (string) $attente] : [],
-            );
+            throw $this->occupe($pair, $reponse); // pas un échec : le compteur ne bouge pas
         }
 
-        if ($reponse->status() === 401 && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {
-            // Il refuse notre jeton réseau, dans les formes du contrat : le pair va bien, c'est le jeton qui ne va pas.
+        // Une erreur dans les formes du contrat : le pair va bien, c'est la demande qui ne passe pas.
+        // 401 : il refuse notre jeton réseau. 404 : ce qu'on demande n'existe pas chez lui (une collection…).
+        if (in_array($reponse->status(), [401, 404], true) && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {
             self::noterSucces($pair);
 
-            throw ErreurApi::une('ERR_INVALID_NETWORK_TOKEN', null, 'La bibliothèque '.$pair->identifiant.' refuse notre jeton réseau.');
-        }
-
-        if ($reponse->status() === 404 && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {
-            // Une réponse du contrat (collection inconnue chez lui, par exemple) : le pair va bien.
-            self::noterSucces($pair);
-
-            throw ErreurApi::introuvable();
+            throw $reponse->status() === 401
+                ? ErreurApi::une('ERR_INVALID_NETWORK_TOKEN', null, 'La bibliothèque '.$pair->identifiant.' refuse notre jeton réseau.')
+                : ErreurApi::introuvable();
         }
 
         // json_decode sans « true » : le validateur JSON Schema distingue ainsi un objet {} d'une liste [].
@@ -154,5 +142,18 @@ final class ClientPair
     private function injoignable(Bibliotheque $pair): ErreurApi
     {
         return ErreurApi::une('ERR_PEER_UNREACHABLE', 'bibliotheque', 'La bibliothèque '.$pair->identifiant.' ne répond pas.');
+    }
+
+    /** 503 chez nous, en transmettant son Retry-After s'il en donne un. */
+    private function occupe(Bibliotheque $pair, Response $reponse): ErreurApi
+    {
+        $attente = (int) $reponse->header('Retry-After');
+
+        return ErreurApi::une(
+            'ERR_PEER_BUSY',
+            'bibliotheque',
+            'La bibliothèque '.$pair->identifiant.' est occupée, réessayez plus tard.',
+            $attente >= 1 ? ['Retry-After' => (string) $attente] : [],
+        );
     }
 }

@@ -104,6 +104,17 @@ class Bibliotheque extends Model
     }
 
     /**
+     * Les autres bibliothèques connues (sans la nôtre), par ordre alphabétique.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function pairs(Builder $query): void
+    {
+        $query->connues()->where('est_locale', false)->orderBy('identifiant');
+    }
+
+    /**
      * En ligne pour l'annuaire (annoncée depuis moins de 15 minutes) ET pas hors ligne pour nous (moins de
      * 3 échecs de suite). Une bibliothèque jamais contrôlée (« inconnue ») est interrogeable : c'est le seul
      * moyen de savoir si elle répond. Sert à la recherche réseau et au relevé des textes bannis.
