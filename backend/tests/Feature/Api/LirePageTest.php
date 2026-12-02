@@ -6,6 +6,7 @@ use App\Models\Bibliotheque;
 use App\Models\MarquePage;
 use App\Models\User;
 use Babel\Moteur\Moteur;
+use Illuminate\Support\Facades\Http;
 
 // V1 · B1 : lire une page par son adresse, sans compte.
 // - GET /api/v1/pages/{adresse}, pour les autres bibliothèques : la page, rien d'autre ;
@@ -120,8 +121,9 @@ describe('porte application : ce qu\'on affiche autour de la page', function () 
         $lire('Pas+Valide')->assertUnprocessable()->assertJsonPath('erreurs.0.champ', 'bibliotheque');
     });
 
-    it('en attendant le client réseau, la page d\'un pair donne 502, jamais notre texte à la place', function () {
-        Bibliotheque::factory()->create(['identifiant' => 'babel-7']);
+    it('la page d\'un pair qui ne répond pas donne 502, jamais notre texte à la place', function () {
+        Bibliotheque::factory()->create(['identifiant' => 'babel-7', 'url_actuelle' => 'https://babel-7.test', 'etat' => 'en_ligne']);
+        Http::fake(['babel-7.test/*' => Http::failedConnection()]);
 
         $this->getJson('/api/v1/app/pages/0-w1-s1-v1:1?bibliotheque=babel-7')
             ->assertStatus(502)

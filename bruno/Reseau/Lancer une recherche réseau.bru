@@ -1,0 +1,41 @@
+meta {
+  name: Lancer une recherche réseau
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/recherches-reseau
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "identifiant": "{{rechercheReseau}}",
+    "texte": "Où est passé l'été ?",
+    "mode": "exact"
+  }
+}
+
+script:pre-request {
+  // Un UUID v4 neuf à chaque envoi : le même identifiant donnerait 409.
+  bru.setVar("rechercheReseau", require("crypto").randomUUID());
+}
+
+tests {
+  test("statut 202", function () {
+    expect(res.getStatus()).to.equal(202);
+  });
+  test("texte normalisé une seule fois", function () {
+    expect(res.getBody().texte_normalise).to.equal("ou est passe l ete");
+  });
+}
+
+docs {
+  Répond tout de suite ; les pairs sont interrogés par les tâches de fond (php artisan queue:work).
+}

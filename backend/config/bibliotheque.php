@@ -27,6 +27,14 @@ return [
     // .env, jamais dans le dépôt ni en base. Vide : la route des textes bannis refuse tout le monde.
     'jeton_reseau' => env('BABEL_JETON_RESEAU'),
 
+    // L'annuaire (un carnet d'adresses : aucune page ni recherche ne passe par lui) et le secret d'annonce,
+    // qui prouve que c'est bien notre bibliothèque qui s'annonce. Le secret ne circule jamais entre pairs.
+    'annuaire' => env('BABEL_ANNUAIRE', 'https://web-mmi2.iutbeziers.fr/~damien.marill/babel'),
+    'secret_annonce' => env('BABEL_SECRET_ANNONCE'),
+
+    // Le contrat d'API commun : les réponses des pairs y sont comparées avant d'être utilisées.
+    'fichier_contrat' => env('BABEL_FICHIER_CONTRAT', base_path('../docs/contrat/openapi.yaml')),
+
     // Règle 11 : un lien court créé sans compte expire toujours. C'est la durée maximale, au choix de chaque
     // bibliothèque : 30 jours (issue #21).
     'jours_avant_expiration_lien_visiteur' => (int) env('LIEN_VISITEUR_JOURS', 30),

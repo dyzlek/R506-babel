@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AnnotationController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BibliothequeController;
 use App\Http\Controllers\Api\CollectionController;
 use App\Http\Controllers\Api\CollectionPubliqueController;
 use App\Http\Controllers\Api\CompteController;
@@ -9,12 +10,15 @@ use App\Http\Controllers\Api\ExportCompteController;
 use App\Http\Controllers\Api\HasardController;
 use App\Http\Controllers\Api\HistoriqueRechercheController;
 use App\Http\Controllers\Api\IdentiteController;
+use App\Http\Controllers\Api\InfosController;
+use App\Http\Controllers\Api\LecturesController;
 use App\Http\Controllers\Api\LienCourtController;
 use App\Http\Controllers\Api\LirePageController;
 use App\Http\Controllers\Api\MarquePageController;
 use App\Http\Controllers\Api\PageController;
 use App\Http\Controllers\Api\PagesPopulairesController;
 use App\Http\Controllers\Api\RechercheController;
+use App\Http\Controllers\Api\RechercheReseauController;
 use App\Http\Controllers\Api\SignalementController;
 use App\Http\Controllers\Api\TextesBannisReseauController;
 use App\Http\Controllers\Api\VoteController;
@@ -49,6 +53,8 @@ Route::name('api.')->group(function () {
         // B1 : lire une page. B2 : chercher un texte (POST : 3 200 caractères ne tiennent pas dans une URL).
         Route::get('pages/{adresse}', PageController::class)->name('pages.show');
         Route::post('recherches', [RechercheController::class, 'reseau'])->name('recherches');
+        // B1 : jusqu'à 50 pages en un appel (un pair vérifie nos pages contre ses textes bannis, convertit un import).
+        Route::post('lectures', LecturesController::class)->name('lectures');
 
         // B3 : collections publiques. B4 : pages populaires.
         Route::get('collections', [CollectionPubliqueController::class, 'index'])->name('collections.index');
@@ -69,6 +75,18 @@ Route::name('api.')->group(function () {
 
         // Ouvert aux visiteurs ; un membre est reconnu s'il envoie son jeton.
         Route::middleware('throttle:api-publique')->group(function () {
+            // V19, V20, A8 : la configuration, lue par l'application web au démarrage.
+            Route::get('infos', InfosController::class)->name('infos');
+
+            // A9 (vue publique), V13, V21 : le réseau. Pour un pair, notre serveur l'appelle et filtre sa réponse.
+            Route::get('bibliotheques', [BibliothequeController::class, 'index'])->name('bibliotheques.index');
+            Route::get('bibliotheques/{identifiant}/collections', [BibliothequeController::class, 'collections'])->name('bibliotheques.collections');
+            Route::get('bibliotheques/{identifiant}/collections/{id}', [BibliothequeController::class, 'collection'])->name('bibliotheques.collection');
+            Route::get('bibliotheques/{identifiant}/pages-populaires', [BibliothequeController::class, 'pagesPopulaires'])->name('bibliotheques.pages-populaires');
+
+            // V15 : l'état d'une recherche réseau (sans temps réel, ou pour rattraper un événement manqué).
+            Route::get('recherches-reseau/{identifiant}', [RechercheReseauController::class, 'show'])->name('recherches-reseau.show');
+
             // V9. Déclarée avant {adresse}, pour qu'aucune route à paramètre ne puisse la prendre.
             Route::get('hasard', HasardController::class)->name('hasard');
             Route::get('pages/{adresse}', LirePageController::class)->name('pages.show'); // V1, V14
@@ -76,8 +94,9 @@ Route::name('api.')->group(function () {
             Route::get('liens-courts/{slug}', [LienCourtController::class, 'show'])->name('liens-courts.show'); // V12
         });
 
-        // Ces deux actions sans compte écrivent en base : elles ont leur propre limite.
+        // Les actions sans compte qui écrivent ou font travailler le réseau : elles ont leur propre limite.
         Route::middleware('throttle:publications')->group(function () {
+            Route::post('recherches-reseau', [RechercheReseauController::class, 'store'])->name('recherches-reseau.store'); // V15
             Route::post('liens-courts', [LienCourtController::class, 'store'])->name('liens-courts.store'); // V11
             Route::post('signalements', [SignalementController::class, 'store'])->name('signalements.store'); // V17
         });
@@ -120,6 +139,7 @@ Route::name('api.')->group(function () {
             // M11, M12.
             Route::get('export', [ExportCompteController::class, 'export'])->name('export');
             Route::post('import', [ExportCompteController::class, 'import'])->name('import');
+            Route::get('import', [ExportCompteController::class, 'etatImport'])->name('import.show');
         });
     });
 });

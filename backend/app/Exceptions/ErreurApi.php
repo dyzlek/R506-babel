@@ -74,6 +74,12 @@ final class ErreurApi extends Exception
         return new self([['code' => $code, 'champ' => $champ, 'message' => $message]], $entetes);
     }
 
+    /** Le code de la première erreur, pour décider sans relire la liste (ERR_PEER_BUSY, ERR_NOT_FOUND…). */
+    public function code(): string
+    {
+        return $this->erreurs[0]['code'] ?? '';
+    }
+
     /** Un champ ou un paramètre refusé (422), quand une règle de validation de Laravel ne suffit pas. */
     public static function parametre(?string $champ, string $message): self
     {

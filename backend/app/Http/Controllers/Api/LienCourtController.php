@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Babel\Designation;
 use App\Babel\Moderation;
+use App\Babel\PageDesignee;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreerLienCourtRequest;
@@ -15,6 +16,7 @@ use App\Models\Adresse;
 use App\Models\Collection;
 use App\Models\LienCourt;
 use App\Models\User;
+use App\Reseau\LecteurPages;
 use App\Rules\DateHeure;
 use Babel\Moteur\Moteur;
 use Carbon\CarbonImmutable;
@@ -50,7 +52,7 @@ class LienCourtController extends Controller
      *
      * user('sanctum'), et pas le middleware auth:sanctum : la route accepte aussi les visiteurs.
      */
-    public function store(CreerLienCourtRequest $request, Designation $designation, Moderation $moderation, Moteur $moteur): LienCourtResource
+    public function store(CreerLienCourtRequest $request, Designation $designation, Moderation $moderation, LecteurPages $lecteur): LienCourtResource
     {
         /** @var User|null $auteur */
         $auteur = $request->user('sanctum');
@@ -65,7 +67,7 @@ class LienCourtController extends Controller
         if ($request->validated('cible.type') === 'adresse') {
             $adresse = $designation->pageOuLivre($request->validated('cible.adresse'), $request->validated('cible.bibliotheque'));
             if ($passage !== null) {
-                $this->verifierLePassage($passage, $adresse, $moteur);
+                $this->verifierLePassage($passage, $adresse, $lecteur);
             }
             $lien->adresse()->associate($adresse);
         } else {
@@ -152,15 +154,17 @@ class LienCourtController extends Controller
      * Le passage figure-t-il dans la page ? La même recherche exacte que localiser (F4) dans l'application
      * web : si elle échouait, il n'y aurait rien à surligner.
      */
-    private function verifierLePassage(string $passage, Adresse $adresse, Moteur $moteur): void
+    private function verifierLePassage(string $passage, Adresse $adresse, LecteurPages $lecteur): void
     {
         if ($adresse->estUnLivre()) {
             throw ErreurApi::parametre('passage', 'Un passage ne va qu\'avec une page, pas avec un livre entier.');
         }
 
-        // À FAIRE avec le client réseau (#34) : lire aussi la page d'une autre bibliothèque pour y vérifier le
-        // passage. D'ici là, on ne vérifie que nos pages : le moteur d'ici ne donne pas les textes des autres.
-        if ($adresse->bibliotheque->est_locale && ! str_contains($moteur->lire($adresse->ecriture()), $passage)) {
+        // La page est lue là où elle est : avec le moteur pour une des nôtres, chez le pair (POST /lectures)
+        // sinon. Un pair qui ne répond pas laisse le passage non vérifié : le contrat ne prévoit pas de 502 ici,
+        // et refuser le lien parce qu'un autre serveur est éteint punirait la personne pour rien.
+        [$texte] = $lecteur->lire([new PageDesignee($adresse->bibliotheque->identifiant, $adresse->ecriture())]);
+        if ($texte !== null && ! str_contains($texte, $passage)) {
             throw ErreurApi::parametre('passage', 'Ce passage ne figure pas dans la page.');
         }
     }

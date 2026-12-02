@@ -1,0 +1,25 @@
+meta {
+  name: Pages populaires d'une bibliothèque
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/bibliotheques/{{identifiant}}/pages-populaires
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  Avec notre identifiant : sans appel réseau. Avec celui d'un pair : lues chez lui, filtrées par nos textes bannis.
+}

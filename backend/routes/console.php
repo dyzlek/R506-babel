@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\ConvertirAdressesImportees;
 use App\Jobs\ReverifierPublications;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -16,3 +17,11 @@ Schedule::job(new ReverifierPublications)->daily();
 
 // Liens courts de visiteurs expirés depuis 30 jours : effacés chaque nuit (règle 11).
 Schedule::command('liens-courts:nettoyer')->daily();
+
+// Le réseau (#34). L'annonce donne les pairs, le contrôle dit lesquels répondent (A9). En développement :
+// « php artisan schedule:work » ; « php artisan reseau:annoncer » pour s'annoncer tout de suite au démarrage.
+Schedule::command('reseau:annoncer')->everyFiveMinutes()->withoutOverlapping();
+Schedule::command('reseau:controler')->everyFiveMinutes()->withoutOverlapping();
+
+// M12 : les adresses importées qui désignent encore une autre bibliothèque, réessayées tant qu'il en reste.
+Schedule::job(new ConvertirAdressesImportees)->everyTenMinutes();

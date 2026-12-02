@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Reseau;
+
+use App\Babel\Contrat;
+use App\Enums\EtatBibliotheque;
+use App\Exceptions\ErreurApi;
+use App\Models\Bibliotheque;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Le client réseau (#34) : le seul endroit qui appelle la porte réseau d'une autre bibliothèque.
+ *
+ * Les règles du contrat et du livrable 4, appliquées ici une fois pour toutes :
+ *  - 2 secondes au plus par appel (connexion comprise) ; au-delà, c'est un échec ;
+ *  - la réponse est comparée au contrat (SchemasDuContrat) : hors contrat = échec ;
+ *  - au 3e échec de suite, le pair passe hors ligne (A9). Un appel réussi remet le compteur à zéro ;
+ *  - un 429 n'est pas un échec : le pair est en ligne mais occupé (503 ERR_PEER_BUSY chez nous) ;
+ *  - un pair déjà hors ligne n'est pas appelé : réponse immédiate, sans attendre 2 secondes. Seul le contrôle
+ *    régulier (ControlePairs) le rappelle, et le remet en ligne s'il répond.
+ *
+ * Sécurité : l'URL d'un pair vient de l'annuaire (qui refuse les adresses privées), jamais d'une requête. Un
+ * client ne peut donc pas nous faire appeler l'adresse de son choix (SSRF).
+ */
+final class ClientPair
+{
+    public function __construct(private readonly SchemasDuContrat $schemas) {}
+
+    /**
+     * GET sur la porte réseau du pair, par exemple « /collections ».
+     *
+     * @param  array<string, mixed>  $parametres
+     * @return array<mixed> la réponse décodée, conforme au schéma
+     *
+     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE, 503 ERR_PEER_BUSY, ou 404 ERR_NOT_FOUND si le pair répond 404
+     */
+    public function lire(Bibliotheque $pair, string $chemin, string $schema, array $parametres = []): array
+    {
+        return $this->appeler($pair, $schema, fn (PendingRequest $http) => $http->get($chemin, $parametres));
+    }
+
+    /**
+     * POST sur la porte réseau du pair (POST /recherches, POST /lectures : des lectures, rien n'est écrit chez lui).
+     *
+     * @param  array<string, mixed>  $corps
+     * @return array<mixed>
+     *
+     * @throws ErreurApi
+     */
+    public function envoyer(Bibliotheque $pair, string $chemin, string $schema, array $corps): array
+    {
+        return $this->appeler($pair, $schema, fn (PendingRequest $http) => $http->post($chemin, $corps));
+    }
+
+    /** La requête vers un pair, réglée comme le veut le contrat. Sert aussi au contrôle des pairs (Http::pool). */
+    public static function requete(PendingRequest $http, Bibliotheque $pair): PendingRequest
+    {
+        return $http
+            ->baseUrl(rtrim($pair->url_actuelle, '/').'/api/v1')
+            ->timeout(Contrat::DELAI_PAIR_MS / 1000)
+            ->connectTimeout(Contrat::DELAI_PAIR_MS / 1000)
+            ->acceptJson()
+            // ngrok gratuit montre une page d'avertissement aux navigateurs ; cet en-tête la saute (comme le testeur).
+            ->withHeaders(['ngrok-skip-browser-warning' => '1'])
+            // Une redirection pourrait mener ailleurs que chez le pair : on ne la suit pas.
+            ->withoutRedirecting();
+    }
+
+    /** Le pair a répondu dans le contrat : en ligne, compteur à zéro (A9 : « dernier contact »). */
+    public static function noterSucces(Bibliotheque $pair): void
+    {
+        $pair->forceFill([
+            'etat' => EtatBibliotheque::EnLigne,
+            'echecs_consecutifs' => 0,
+            'dernier_contact_le' => now(),
+        ])->save();
+    }
+
+    /** Un échec de plus ; au 3e de suite, le pair passe hors ligne. */
+    public static function noterEchec(Bibliotheque $pair): void
+    {
+        $echecs = $pair->echecs_consecutifs + 1;
+        $pair->forceFill([
+            'echecs_consecutifs' => $echecs,
+            'etat' => $echecs >= Contrat::ECHECS_AVANT_HORS_LIGNE ? EtatBibliotheque::HorsLigne : $pair->etat,
+        ])->save();
+    }
+
+    /**
+     * @param  callable(PendingRequest): Response  $envoi
+     * @return array<mixed>
+     */
+    private function appeler(Bibliotheque $pair, string $schema, callable $envoi): array
+    {
+        if ($pair->etat === EtatBibliotheque::HorsLigne) {
+            throw $this->injoignable($pair);
+        }
+
+        try {
+            $reponse = $envoi(self::requete(Http::createPendingRequest(), $pair));
+        } catch (ConnectionException) {
+            // Éteint, adresse qui ne répond pas, ou plus de 2 secondes.
+            self::noterEchec($pair);
+
+            throw $this->injoignable($pair);
+        }
+
+        if ($reponse->status() === 429) {
+            // Occupé : pas un échec, le compteur ne bouge pas. On transmet son Retry-After s'il en donne un.
+            $attente = (int) $reponse->header('Retry-After');
+
+            throw ErreurApi::une(
+                'ERR_PEER_BUSY',
+                'bibliotheque',
+                'La bibliothèque '.$pair->identifiant.' est occupée, réessayez plus tard.',
+                $attente >= 1 ? ['Retry-After' => (string) $attente] : [],
+            );
+        }
+
+        if ($reponse->status() === 404 && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {
+            // Une réponse du contrat (collection inconnue chez lui, par exemple) : le pair va bien.
+            self::noterSucces($pair);
+
+            throw ErreurApi::introuvable();
+        }
+
+        // json_decode sans « true » : le validateur JSON Schema distingue ainsi un objet {} d'une liste [].
+        $corps = $reponse->status() === 200 ? json_decode($reponse->body()) : null;
+        if ($corps === null || ! $this->schemas->respecte($corps, $schema)) {
+            self::noterEchec($pair);
+
+            throw $this->injoignable($pair);
+        }
+
+        self::noterSucces($pair);
+
+        return (array) $reponse->json();
+    }
+
+    private function injoignable(Bibliotheque $pair): ErreurApi
+    {
+        return ErreurApi::une('ERR_PEER_UNREACHABLE', 'bibliotheque', 'La bibliothèque '.$pair->identifiant.' ne répond pas.');
+    }
+}

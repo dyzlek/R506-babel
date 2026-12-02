@@ -13,9 +13,11 @@ Colonnes : identifiant, nom, « ici » (notre bibliothèque), **état** (en lign
 - **Pas de bouton « bloquer »** : le CDC écarte toute liste blanche ou noire, le réseau est ouvert en lecture.
 - **Lecture seule** : ces lignes sont écrites par des tâches automatiques (annuaire, contrôle des pairs), pas à la main.
 
-## Reste à faire (attend la plateforme et le contrat)
+## Qui remplit ces lignes (2 décembre)
 
-- **#31 l'annuaire** : s'annoncer, récupérer la liste des pairs (`vue_annuaire_le`, `url_actuelle`).
-- **#32 le contrôle des pairs** en tâche de fond : appeler l'identité de chaque pair (2 secondes au plus), compter les échecs (hors ligne au **3e** de suite, un 429 ne compte pas), comparer l'empreinte publiée à `empreinte_cle` et dater `cle_changee_le` si elle change.
+Deux tâches planifiées toutes les 5 minutes, décrites dans la [fiche 32](32-reseau.md) :
 
-L'écran est prêt : il montrera ces valeurs dès que les tâches les écriront.
+- **#31 l'annonce** (`reseau:annoncer`) : la liste des pairs, leur URL, leur empreinte, la date de leur dernière annonce (`vue_annuaire_le`) ;
+- **#32 le contrôle** (`reseau:controler`) : l'identité de chaque pair, en parallèle, 2 secondes au plus ; hors ligne au **3e** échec de suite, un 429 ne compte pas ; `cle_changee_le` daté si l'empreinte change.
+
+Les appels faits pour l'application web (lire une page, chercher) comptent aussi leurs échecs, avec les mêmes règles (`App\Reseau\ClientPair`).

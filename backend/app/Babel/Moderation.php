@@ -8,6 +8,7 @@ use App\Jobs\ReverifierPublications;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\TexteBanni;
+use App\Reseau\LecteurPages;
 use Babel\Moteur\Moteur;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -21,15 +22,15 @@ use Illuminate\Support\Facades\DB;
  * publié). Une page n'est jamais masquée ni supprimée : on marque l'adresse (texte_banni_id), et ce qui est
  * publié vers elle n'est plus montré au public (règle 18).
  *
- * Limite assumée : une page d'une AUTRE bibliothèque ne peut être lue que chez elle (lecture chez un pair,
- * issue #34). En attendant, seules nos pages sont vérifiées ; les pages d'ailleurs le seront au passage
- * de la tâche de fond suivante, une fois la lecture distante en place.
+ * Une page d'une AUTRE bibliothèque ne se lit que chez elle (POST /lectures, App\Reseau\LecteurPages). Si elle
+ * ne répond pas, on ne peut rien conclure : la marque de l'adresse reste telle qu'elle était.
  */
 final class Moderation
 {
     public function __construct(
         private readonly Moteur $moteur,
         private readonly Normaliseur $normaliseur,
+        private readonly LecteurPages $lecteur,
     ) {}
 
     /**
@@ -104,15 +105,16 @@ final class Moderation
 
     /**
      * Revérifie une adresse : la marque du premier texte appliqué trouvé dans sa page, ou retire la marque.
-     * Une page d'une autre bibliothèque n'est pas vérifiable ici pour l'instant (#34) : laissée telle quelle.
+     * Une page d'un pair qui ne répond pas ne se vérifie pas : sa marque reste telle quelle.
      */
     public function verifier(Adresse $adresse): void
     {
-        if (! $adresse->bibliotheque->est_locale) {
+        $textes = $this->textesDe($adresse);
+        if (in_array(null, $textes, true)) {
             return;
         }
 
-        $trouve = $this->texteBanniDans($adresse);
+        $trouve = $this->premierDans($textes);
         if ($trouve?->id !== $adresse->texte_banni_id) {
             $adresse->forceFill(['texte_banni_id' => $trouve?->id])->save();
         }
@@ -124,18 +126,65 @@ final class Moderation
      */
     public function texteBanniDans(Adresse $adresse): ?TexteBanni
     {
+        return $this->premierDans($this->textesDe($adresse));
+    }
+
+    /**
+     * V21 : parmi des pages d'un pair (sa collection, ses pages populaires), celles qu'on peut montrer : lues, et
+     * sans aucun de NOS textes bannis appliqués (chaque bibliothèque décide pour elle). Une page qu'on n'a pas pu
+     * lire n'est pas montrée : on ne montre que ce qu'on a vérifié.
+     *
+     * @param  array<int|string, PageDesignee>  $pages
+     * @return array<int|string, bool> avec les mêmes clés
+     */
+    public function montrables(array $pages): array
+    {
         $appliques = $this->appliques();
         if ($appliques->isEmpty()) {
-            return null; // le cas le plus fréquent : rien à lire
+            return array_fill_keys(array_keys($pages), true); // le cas le plus fréquent : rien à lire
         }
 
-        $livre = Adresse::livreDe($adresse->ecriture());
-        $pages = $adresse->estUnLivre() ? range(1, Moteur::PAGES) : [$adresse->page];
+        return array_map(
+            fn (?string $texte): bool => $texte !== null
+                && $appliques->doesntContain(fn (TexteBanni $banni) => str_contains($texte, $banni->texte)),
+            $this->lecteur->lire($pages),
+        );
+    }
 
-        foreach ($pages as $numero) {
-            $texte = $this->moteur->lire($livre.':'.$numero);
+    /**
+     * Le texte des pages d'une adresse (une page, ou les 410 d'un livre), d'ici ou d'ailleurs. Rien n'est lu s'il
+     * n'y a aucun texte appliqué. null pour une page illisible (pair injoignable).
+     *
+     * @return list<string|null>
+     */
+    private function textesDe(Adresse $adresse): array
+    {
+        if ($this->appliques()->isEmpty()) {
+            return [];
+        }
+
+        $adresse->loadMissing('bibliotheque');
+        $livre = Adresse::livreDe($adresse->ecriture());
+        // Sans numéro de page, c'est un livre (estUnLivre) : ses 410 pages.
+        $numeros = $adresse->page === null ? range(1, Moteur::PAGES) : [$adresse->page];
+
+        return array_values($this->lecteur->lire(array_map(
+            fn (int $numero) => new PageDesignee($adresse->bibliotheque->identifiant, $livre.':'.$numero),
+            $numeros,
+        )));
+    }
+
+    /**
+     * Le premier texte appliqué contenu dans l'un de ces textes de page.
+     *
+     * @param  list<string|null>  $textes
+     */
+    private function premierDans(array $textes): ?TexteBanni
+    {
+        $appliques = $textes === [] ? collect() : $this->appliques(); // une requête, pas une par page
+        foreach ($textes as $texte) {
             foreach ($appliques as $banni) {
-                if (str_contains($texte, $banni->texte)) {
+                if ($texte !== null && str_contains($texte, $banni->texte)) {
                     return $banni;
                 }
             }

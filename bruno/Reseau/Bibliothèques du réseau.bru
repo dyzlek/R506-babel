@@ -1,0 +1,34 @@
+meta {
+  name: Bibliothèques du réseau
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/bibliotheques
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("identifiant", res.getBody().elements[0].identifiant);
+  }
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("la nôtre en premier", function () {
+    expect(res.getBody().elements[0].est_locale).to.equal(true);
+  });
+}
+
+docs {
+  Aucun appel réseau : l'état vient du contrôle des pairs (php artisan reseau:controler).
+}

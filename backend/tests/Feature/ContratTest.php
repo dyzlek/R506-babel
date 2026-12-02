@@ -11,17 +11,7 @@ use Tests\ContratApi;
 */
 
 /** Les routes du contrat pas encore écrites. Cette liste ne peut que raccourcir : voir le premier test. */
-const A_VENIR = [
-    'POST /lectures',
-    'GET /app/infos',
-    'GET /app/bibliotheques',
-    'GET /app/bibliotheques/{identifiant}/collections',
-    'GET /app/bibliotheques/{identifiant}/collections/{id}',
-    'GET /app/bibliotheques/{identifiant}/pages-populaires',
-    'POST /app/recherches-reseau',
-    'GET /app/recherches-reseau/{identifiant}',
-    'GET /app/moi/import',
-];
+const A_VENIR = [];
 
 /**
  * Nos routes sous /api/v1, écrites comme dans le contrat mais sans le nom des paramètres : {collection} chez

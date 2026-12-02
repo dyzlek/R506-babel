@@ -1,0 +1,28 @@
+meta {
+  name: Infos de la bibliothèque
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/infos
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("constantes du moteur", function () {
+    expect(res.getBody().constantes.longueur_page).to.equal(3200);
+  });
+}
+
+docs {
+  Ce que l'application web lit au démarrage : identité, inscriptions, constantes, limites, temps réel (null sans Reverb).
+}

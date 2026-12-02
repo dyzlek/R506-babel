@@ -302,6 +302,273 @@
                 }
             }
         },
+        "/app/bibliotheques": {
+            "get": {
+                "operationId": "app.bibliotheques.index",
+                "summary": "Les biblioth\u00e8ques connues, la n\u00f4tre en premier. Aucun appel r\u00e9seau : l'\u00e9tat vient du contr\u00f4le r\u00e9gulier",
+                "tags": [
+                    "Bibliotheque"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "elements": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/BibliothequeReseauResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "elements"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/app/bibliotheques/{identifiant}/collections": {
+            "get": {
+                "operationId": "app.bibliotheques.collections",
+                "summary": "V13 (la n\u00f4tre) ou V21 (un pair) : ses collections publiques, telles qu'il les donne",
+                "tags": [
+                    "Bibliotheque"
+                ],
+                "parameters": [
+                    {
+                        "name": "identifiant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lot",
+                        "in": "query",
+                        "description": "\u00ab sometimes \u00bb : le param\u00e8tre peut manquer ; \u00ab required \u00bb : \u00e9crit, il ne peut pas \u00eatre vide (?lot=).\nLe maximum \u00e9vite qu'un lot gigantesque d\u00e9passe les entiers de PHP dans le calcul de l'OFFSET SQL.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1.8446744073709552e+17
+                        }
+                    },
+                    {
+                        "name": "taille",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`JsonResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/JsonResource"
+                                        },
+                                        {
+                                            "type": "object"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
+        "/app/bibliotheques/{identifiant}/collections/{id}": {
+            "get": {
+                "operationId": "app.bibliotheques.collection",
+                "summary": "Une collection publique et ses pages. Chez un pair : ses pages sont lues l\u00e0 o\u00f9 elles sont (POST /lectures)\net celles qui contiennent un de NOS textes bannis appliqu\u00e9s sont retir\u00e9es avant de r\u00e9pondre (livrable 3)",
+                "tags": [
+                    "Bibliotheque"
+                ],
+                "parameters": [
+                    {
+                        "name": "identifiant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "id",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`JsonResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/JsonResource"
+                                        },
+                                        {
+                                            "type": "object"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/app/bibliotheques/{identifiant}/pages-populaires": {
+            "get": {
+                "operationId": "app.bibliotheques.pages-populaires",
+                "summary": "V13 ou V21 : les pages populaires d'une biblioth\u00e8que, filtr\u00e9es de la m\u00eame fa\u00e7on",
+                "tags": [
+                    "Bibliotheque"
+                ],
+                "parameters": [
+                    {
+                        "name": "identifiant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "lot",
+                        "in": "query",
+                        "description": "\u00ab sometimes \u00bb : le param\u00e8tre peut manquer ; \u00ab required \u00bb : \u00e9crit, il ne peut pas \u00eatre vide (?lot=).\nLe maximum \u00e9vite qu'un lot gigantesque d\u00e9passe les entiers de PHP dans le calcul de l'OFFSET SQL.",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1.8446744073709552e+17
+                        }
+                    },
+                    {
+                        "name": "taille",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 50
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/app/moi/collections": {
             "get": {
                 "operationId": "app.moi.collections.index",
@@ -1329,6 +1596,38 @@
                         "$ref": "#/components/responses/ValidationException"
                     }
                 }
+            },
+            "get": {
+                "operationId": "app.moi.import.show",
+                "summary": "Combien d'adresses import\u00e9es d\u00e9signent encore leur ancienne biblioth\u00e8que. La conversion se fait en t\u00e2che de\nfond (ConvertirAdressesImportees) : l'application web peut afficher ce nombre jusqu'\u00e0 z\u00e9ro",
+                "tags": [
+                    "ExportCompte"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "a_convertir": {
+                                            "type": "integer"
+                                        },
+                                        "derniere_tentative_le": {}
+                                    },
+                                    "required": [
+                                        "a_convertir",
+                                        "derniere_tentative_le"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/app/hasard": {
@@ -1497,6 +1796,359 @@
                                 }
                             }
                         }
+                    }
+                }
+            }
+        },
+        "/app/infos": {
+            "get": {
+                "operationId": "app.infos",
+                "description": "Chaque nombre vient de sa source (Moteur, Contrat, config) : l'application web et le serveur ne peuvent pas\nse contredire, puisqu'ils lisent la m\u00eame valeur.",
+                "summary": "Tout ce dont l'application web a besoin au d\u00e9marrage (V19, V20, A8) : l'identit\u00e9, l'\u00e9tat des inscriptions,\nles constantes du moteur (pour voisine, F6), les limites que le serveur applique (pour contr\u00f4ler les saisies\navant l'envoi) et le temps r\u00e9el",
+                "tags": [
+                    "Infos"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "identifiant": {
+                                            "type": "string"
+                                        },
+                                        "nom": {
+                                            "type": "string"
+                                        },
+                                        "description": {
+                                            "type": "string"
+                                        },
+                                        "empreinte_cle": {
+                                            "type": "string"
+                                        },
+                                        "algorithme": {
+                                            "type": "string",
+                                            "const": "babel-moteur/v1"
+                                        },
+                                        "contrat": {
+                                            "type": "string",
+                                            "const": "1.1.0"
+                                        },
+                                        "application_web": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
+                                        },
+                                        "inscriptions_ouvertes": {
+                                            "type": "boolean"
+                                        },
+                                        "constantes": {
+                                            "type": "object",
+                                            "properties": {
+                                                "alphabet": {
+                                                    "type": "string",
+                                                    "const": "abcdefghijklmnopqrstuvwxyz ,."
+                                                },
+                                                "longueur_page": {
+                                                    "type": "integer",
+                                                    "const": 3200
+                                                },
+                                                "murs": {
+                                                    "type": "integer",
+                                                    "const": 4
+                                                },
+                                                "etageres": {
+                                                    "type": "integer",
+                                                    "const": 5
+                                                },
+                                                "volumes": {
+                                                    "type": "integer",
+                                                    "const": 32
+                                                },
+                                                "pages": {
+                                                    "type": "integer",
+                                                    "const": 410
+                                                },
+                                                "longueur_max_hexagone": {
+                                                    "type": "integer",
+                                                    "const": 3004
+                                                },
+                                                "dernier_hexagone": {
+                                                    "type": "string",
+                                                    "description": "Le dernier hexagone n'a qu'une page : voisine (F6) s'en sert pour ERR_LIBRARY_LIMIT. Calcul\u00e9 en GMP."
+                                                }
+                                            },
+                                            "required": [
+                                                "alphabet",
+                                                "longueur_page",
+                                                "murs",
+                                                "etageres",
+                                                "volumes",
+                                                "pages",
+                                                "longueur_max_hexagone",
+                                                "dernier_hexagone"
+                                            ]
+                                        },
+                                        "limites": {
+                                            "type": "object",
+                                            "properties": {
+                                                "taille_lot_max": {
+                                                    "type": "integer",
+                                                    "const": 50
+                                                },
+                                                "annotation_max": {
+                                                    "type": "integer",
+                                                    "const": 2000
+                                                },
+                                                "motif_signalement_max": {
+                                                    "type": "integer",
+                                                    "const": 500
+                                                },
+                                                "nom_collection_max": {
+                                                    "type": "integer",
+                                                    "const": 100
+                                                },
+                                                "description_collection_max": {
+                                                    "type": "integer",
+                                                    "const": 1000
+                                                },
+                                                "pseudo_max": {
+                                                    "type": "integer",
+                                                    "const": 30
+                                                },
+                                                "mot_de_passe_min": {
+                                                    "type": "integer",
+                                                    "const": 8
+                                                },
+                                                "duree_lien_visiteur_jours": {
+                                                    "type": "integer"
+                                                },
+                                                "import_max_octets": {
+                                                    "type": "integer",
+                                                    "const": 10485760
+                                                }
+                                            },
+                                            "required": [
+                                                "taille_lot_max",
+                                                "annotation_max",
+                                                "motif_signalement_max",
+                                                "nom_collection_max",
+                                                "description_collection_max",
+                                                "pseudo_max",
+                                                "mot_de_passe_min",
+                                                "duree_lien_visiteur_jours",
+                                                "import_max_octets"
+                                            ]
+                                        },
+                                        "reseau": {
+                                            "type": "object",
+                                            "properties": {
+                                                "delai_pair_ms": {
+                                                    "type": "integer",
+                                                    "const": 2000
+                                                }
+                                            },
+                                            "required": [
+                                                "delai_pair_ms"
+                                            ]
+                                        },
+                                        "temps_reel": {
+                                            "type": "null",
+                                            "description": "Pas encore de serveur temps r\u00e9el (Reverb) : null, et l'application web interroge\nGET /app/recherches-reseau/{identifiant}, comme le pr\u00e9voit le contrat."
+                                        }
+                                    },
+                                    "required": [
+                                        "identifiant",
+                                        "nom",
+                                        "description",
+                                        "empreinte_cle",
+                                        "algorithme",
+                                        "contrat",
+                                        "application_web",
+                                        "inscriptions_ouvertes",
+                                        "constantes",
+                                        "limites",
+                                        "reseau",
+                                        "temps_reel"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/lectures": {
+            "post": {
+                "operationId": "lectures",
+                "description": "Toujours 200 : une adresse refus\u00e9e re\u00e7oit ses erreurs (F5) \u00e0 sa place, dans l'ordre de la demande.",
+                "summary": "B1 : lire jusqu'\u00e0 50 pages en un appel. Les pairs s'en servent pour v\u00e9rifier nos pages contre LEURS textes\nbannis (V21), pour les 410 pages d'un livre, ou pour convertir un compte import\u00e9 (M12) : sans elle, ils\n\u00e9puiseraient leur quota page par page. L'appel compte pour une seule requ\u00eate dans la limite de d\u00e9bit",
+                "tags": [
+                    "Lectures"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LirePagesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "bibliotheque": {
+                                            "type": "string"
+                                        },
+                                        "elements": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "adresse": {
+                                                        "type": "string"
+                                                    },
+                                                    "texte": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "erreurs": {
+                                                        "anyOf": [
+                                                            {
+                                                                "type": "null"
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "prefixItems": [
+                                                                    {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "code": {
+                                                                                "type": "string",
+                                                                                "const": "ERR_OUT_OF_BOUNDS"
+                                                                            },
+                                                                            "champ": {
+                                                                                "type": "string",
+                                                                                "const": "adresse"
+                                                                            },
+                                                                            "message": {
+                                                                                "type": "string",
+                                                                                "const": "Le dernier hexagone ne contient qu'une page : w1-s1-v1:1."
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "code",
+                                                                            "champ",
+                                                                            "message"
+                                                                        ]
+                                                                    }
+                                                                ],
+                                                                "minItems": 1,
+                                                                "maxItems": 1
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "prefixItems": [
+                                                                    {
+                                                                        "type": "object",
+                                                                        "properties": {
+                                                                            "code": {
+                                                                                "type": "string",
+                                                                                "const": "ERR_INVALID_ADDRESS_SYNTAX"
+                                                                            },
+                                                                            "champ": {
+                                                                                "type": "string",
+                                                                                "const": "adresse"
+                                                                            },
+                                                                            "message": {
+                                                                                "type": "string",
+                                                                                "const": "L'adresse doit avoir la forme <hexagone>-w<mur>-s<\u00e9tag\u00e8re>-v<volume>:<page>."
+                                                                            }
+                                                                        },
+                                                                        "required": [
+                                                                            "code",
+                                                                            "champ",
+                                                                            "message"
+                                                                        ]
+                                                                    }
+                                                                ],
+                                                                "minItems": 1,
+                                                                "maxItems": 1
+                                                            },
+                                                            {
+                                                                "type": "array"
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "required": [
+                                                    "adresse",
+                                                    "texte",
+                                                    "erreurs"
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "bibliotheque",
+                                        "elements"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 }
             }
@@ -2152,6 +2804,255 @@
                 }
             }
         },
+        "/app/recherches-reseau/{identifiant}": {
+            "get": {
+                "operationId": "app.recherches-reseau.show",
+                "summary": "L'\u00e9tat et les r\u00e9sultats d\u00e9j\u00e0 arriv\u00e9s : pour rattraper un \u00e9v\u00e9nement manqu\u00e9, ou sans temps r\u00e9el",
+                "tags": [
+                    "RechercheReseau"
+                ],
+                "parameters": [
+                    {
+                        "name": "identifiant",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "identifiant": {
+                                            "type": "string"
+                                        },
+                                        "texte_normalise": {
+                                            "type": "string"
+                                        },
+                                        "mode": {
+                                            "type": "string"
+                                        },
+                                        "etat": {
+                                            "type": "string",
+                                            "enum": [
+                                                "terminee",
+                                                "en_cours"
+                                            ]
+                                        },
+                                        "locale": {
+                                            "type": "object",
+                                            "properties": {
+                                                "bibliotheque": {
+                                                    "type": "string"
+                                                },
+                                                "adresse": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "bibliotheque",
+                                                "adresse"
+                                            ]
+                                        },
+                                        "interroges": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "absents": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "resultats": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "bibliotheque": {
+                                                        "type": "string"
+                                                    },
+                                                    "statut": {
+                                                        "type": "string"
+                                                    },
+                                                    "adresse": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "texte_normalise": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ]
+                                                    },
+                                                    "recu_le": {
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "bibliotheque",
+                                                    "statut",
+                                                    "adresse",
+                                                    "texte_normalise",
+                                                    "recu_le"
+                                                ]
+                                            }
+                                        },
+                                        "lancee_le": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "identifiant",
+                                        "texte_normalise",
+                                        "mode",
+                                        "etat",
+                                        "locale",
+                                        "interroges",
+                                        "absents",
+                                        "resultats",
+                                        "lancee_le"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/app/recherches-reseau": {
+            "post": {
+                "operationId": "app.recherches-reseau.store",
+                "summary": "202 Accepted : la recherche est lanc\u00e9e, pas finie. On renvoie tout de suite le r\u00e9sultat d'ici et la liste\ndes pairs interrog\u00e9s ; leurs r\u00e9sultats arrivent ensuite par le canal temps r\u00e9el (ou par show())",
+                "tags": [
+                    "RechercheReseau"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LancerRechercheReseauRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "202": {
+                        "description": "",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "identifiant": {
+                                            "type": "string"
+                                        },
+                                        "texte_normalise": {
+                                            "type": "string",
+                                            "description": "3. Tout caract\u00e8re hors alphabet devient une espace, saut de ligne compris.\nL'alphabet vient du moteur : une seule source de v\u00e9rit\u00e9, pas de copie \u00e0 tenir \u00e0 jour."
+                                        },
+                                        "mode": {
+                                            "type": "string"
+                                        },
+                                        "locale": {
+                                            "type": "object",
+                                            "properties": {
+                                                "bibliotheque": {
+                                                    "type": "string"
+                                                },
+                                                "adresse": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "bibliotheque",
+                                                "adresse"
+                                            ]
+                                        },
+                                        "interroges": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "absents": {
+                                            "type": "array",
+                                            "items": {}
+                                        },
+                                        "delai_pair_ms": {
+                                            "type": "integer",
+                                            "const": 2000
+                                        },
+                                        "canal": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "identifiant",
+                                        "texte_normalise",
+                                        "mode",
+                                        "locale",
+                                        "interroges",
+                                        "absents",
+                                        "delai_pair_ms",
+                                        "canal"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/app/signalements": {
             "post": {
                 "operationId": "app.signalements.store",
@@ -2581,6 +3482,57 @@
                 ],
                 "title": "AnnoterRequest"
             },
+            "BibliothequeReseauResource": {
+                "type": "object",
+                "properties": {
+                    "identifiant": {
+                        "type": "string"
+                    },
+                    "nom": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "est_locale": {
+                        "type": "boolean"
+                    },
+                    "etat": {
+                        "type": "string",
+                        "description": "La n\u00f4tre est toujours en ligne : elle r\u00e9pond \u00e0 cette requ\u00eate.",
+                        "const": "en_ligne"
+                    },
+                    "dernier_contact_le": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "cle_changee_le": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "application_web": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    }
+                },
+                "required": [
+                    "identifiant",
+                    "nom",
+                    "description",
+                    "est_locale",
+                    "etat",
+                    "dernier_contact_le",
+                    "cle_changee_le",
+                    "application_web"
+                ],
+                "title": "BibliothequeReseauResource"
+            },
             "ChercherTexteRequest": {
                 "type": "object",
                 "description": "Une recherche (V4, V5, B2) : { \"texte\": \"\u2026\", \"mode\": \"exact\" | \"bruit\" | \"page\" }.\n\nIci, le contrat veut UNE seule erreur, dans cet ordre : mode, texte vide, longueur. On v\u00e9rifie donc le mode\nd'abord ; les deux autres se d\u00e9cident apr\u00e8s la normalisation, et c'est le moteur qui les signale.",
@@ -2935,6 +3887,24 @@
                 ],
                 "title": "InscriptionRequest"
             },
+            "JsonResource": {
+                "type": "string",
+                "title": "JsonResource"
+            },
+            "LancerRechercheReseauRequest": {
+                "type": "object",
+                "description": "V15 : { \"identifiant\": UUID v4, \"texte\": \"\u2026\", \"mode\": \"\u2026\" }. Le texte et le mode se contr\u00f4lent comme pour une\nrecherche locale (ChercherTexteRequest) ; l'identifiant est tir\u00e9 par l'application web, qui s'abonne au canal\nAVANT de lancer la recherche, pour ne pas manquer le r\u00e9sultat d'un pair tr\u00e8s rapide.",
+                "properties": {
+                    "texte": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Pas \u00ab required \u00bb : il refuserait un texte fait d'espaces, or une page de 3 200 espaces existe et\nse cherche en mode page. Un texte absent ou null vaut un texte vide : ERR_EMPTY_QUERY."
+                    }
+                },
+                "title": "LancerRechercheReseauRequest"
+            },
             "LienCourtOuvertResource": {
                 "type": "object",
                 "properties": {
@@ -3106,6 +4076,24 @@
                     "cree_le"
                 ],
                 "title": "LienCourtResource"
+            },
+            "LirePagesRequest": {
+                "type": "object",
+                "description": "POST /lectures (B1) : { \"adresses\": [ \u2026 ] }, de 1 \u00e0 50 adresses \u00e9crites en cha\u00eene. Seule la FORME de la liste\nse valide ici ; chaque adresse est jug\u00e9e \u00e0 part par F5 (une adresse refus\u00e9e n'emp\u00eache pas les autres).",
+                "properties": {
+                    "adresses": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "minItems": 1,
+                        "maxItems": 50
+                    }
+                },
+                "required": [
+                    "adresses"
+                ],
+                "title": "LirePagesRequest"
             },
             "LotResource": {
                 "type": "object",

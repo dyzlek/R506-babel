@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EtatBibliotheque;
 use App\Exceptions\RegleNonRespectee;
+use Carbon\CarbonImmutable;
 use Database\Factories\BibliothequeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -16,6 +17,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * BIBLIOTHEQUE (règles 5 et 6). Notre bibliothèque est la ligne est_locale : une page d'ici et une page
  * d'ailleurs se manipulent de la même façon (M13).
+ *
+ * Les types après casts(), pour PHPStan (il ne lit que le type des colonnes dans les migrations) :
+ *
+ * @property EtatBibliotheque $etat
+ * @property int $echecs_consecutifs
+ * @property CarbonImmutable|null $dernier_contact_le
+ * @property CarbonImmutable|null $vue_annuaire_le Date de la dernière annonce du pair vue dans l'annuaire.
+ * @property CarbonImmutable|null $cle_changee_le
  */
 #[Table(timestamps: false)]
 #[Fillable(['identifiant', 'nom', 'description', 'url_actuelle', 'etat', 'echecs_consecutifs', 'dernier_contact_le', 'vue_annuaire_le', 'empreinte_cle', 'cle_changee_le', 'application_web'])]

@@ -1,6 +1,6 @@
 # backend : serveur de la bibliothèque (R5.06)
 
-Laravel 13, PHP 8.3+ avec les extensions **GMP** et **intl**, SQLite. API REST qui suit le [contrat commun](../docs/contrat/openapi.yaml), jetons Sanctum, back-office Filament, tests Pest. Moteur fourni : `but-mmi-beziers/babel-moteur`. À venir : le client réseau et Reverb.
+Laravel 13, PHP 8.3+ avec les extensions **GMP** et **intl**, SQLite. API REST qui suit le [contrat commun](../docs/contrat/openapi.yaml), jetons Sanctum, back-office Filament, tests Pest, client réseau. Moteur fourni : `but-mmi-beziers/babel-moteur`. À venir : Reverb.
 
 Créé le 17 novembre 2026 avec la commande du tuto :
 
@@ -42,7 +42,19 @@ composer run dev
 Dans le `.env`, **avant** de créer la base :
 
 - `BIBLIOTHEQUE_IDENTIFIANT` : l'identifiant donné par l'annuaire (la valeur d'exemple est à remplacer) ;
-- `BABEL_JETON_RESEAU` : le jeton réseau, remis par la plateforme.
+- `BABEL_JETON_RESEAU` : le jeton réseau, remis par la plateforme ;
+- `BABEL_SECRET_ANNONCE` : le secret d'annonce de ta bibliothèque, affiché une seule fois par l'annuaire ;
+- `APP_URL` : l'URL publique du serveur (ngrok), celle que l'annuaire appellera.
+
+Puis, en plus du serveur (`php artisan serve`) :
+
+```bash
+php artisan reseau:annoncer   # s'annoncer tout de suite, et recevoir la liste des pairs
+php artisan queue:work        # les tâches de fond : recherche réseau (une tâche par pair), conversion des imports
+php artisan schedule:work     # toutes les 5 minutes : annonce et contrôle des pairs
+```
+
+Sans `queue:work`, une recherche réseau reste « en cours ». Sans `schedule:work`, les pairs ne sont plus vus en ligne au bout de 15 minutes. Le détail : [fiche 32](../docs/fonctionnalites/32-reseau.md).
 
 Avant d'ouvrir le serveur avec ngrok : `APP_DEBUG=false`, sinon les erreurs 500 montrent des détails du serveur, et un nouveau mot de passe pour les comptes de démo.
 

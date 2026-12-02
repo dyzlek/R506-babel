@@ -47,4 +47,22 @@ final class Contrat
 
     /** A10 : chaque bibliothèque choisit son quota, mais accepte au moins 60 requêtes par minute et par IP. */
     public const QUOTA_MIN_PAR_MINUTE = 60;
+
+    /** Règle commune 5 (x-babel-delai-max-ms) : un pair a 2 secondes pour répondre, sinon c'est un échec. */
+    public const DELAI_PAIR_MS = 2000;
+
+    /** Livrable 4, choix 8 : un pair passe hors ligne au 3e échec de suite, jusqu'au prochain contrôle réussi. */
+    public const ECHECS_AVANT_HORS_LIGNE = 3;
+
+    /** Annuaire : un pair est en ligne s'il s'est annoncé depuis moins de 15 minutes. */
+    public const ANNONCE_VALABLE_MINUTES = 15;
+
+    /** POST /lectures : de 1 à 50 adresses par appel. */
+    public const LECTURES_MAX = 50;
+
+    /** L'état d'une recherche réseau reste lisible au moins 10 minutes (on le garde un peu plus). */
+    public const RECHERCHE_RESEAU_MINUTES = 15;
+
+    /** IdentifiantRecherche : un UUID v4 tiré par l'application web. */
+    public const UUID_V4 = '/\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/';
 }

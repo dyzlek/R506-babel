@@ -6,11 +6,14 @@ use App\Babel\ExportCompte;
 use App\Babel\ImportCompte;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ImporterCompteRequest;
+use App\Jobs\ConvertirAdressesImportees;
 use App\Models\Bibliotheque;
+use App\Models\CollectionPage;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * M11 exporter, M12 importer. Le travail est dans App\Babel\ExportCompte et ImportCompte : le contrôleur
@@ -36,7 +39,29 @@ class ExportCompteController extends Controller
     /** 202 : les données sont là, mais les adresses d'ailleurs restent à convertir en tâche de fond. */
     public function import(ImporterCompteRequest $request, ImportCompte $import): JsonResponse
     {
-        return response()->json($import->importer($this->membre($request), $request->fichier()), 202);
+        $resultat = $import->importer($this->membre($request), $request->fichier());
+        if ($resultat['a_convertir'] > 0) {
+            ConvertirAdressesImportees::dispatch();
+        }
+
+        return response()->json($resultat, 202);
+    }
+
+    /**
+     * Combien d'adresses importées désignent encore leur ancienne bibliothèque. La conversion se fait en tâche de
+     * fond (ConvertirAdressesImportees) : l'application web peut afficher ce nombre jusqu'à zéro.
+     */
+    public function etatImport(Request $request): JsonResponse
+    {
+        $membre = $this->membre($request);
+        $tentative = Cache::get(ConvertirAdressesImportees::cleTentative($membre->id));
+
+        return response()->json([
+            'a_convertir' => $membre->marquePages()->where('a_convertir', true)->count()
+                + CollectionPage::query()->where('a_convertir', true)->whereIn('collection_id', $membre->collections()->select('id'))->count()
+                + $membre->annotations()->where('a_convertir', true)->count(),
+            'derniere_tentative_le' => is_string($tentative) ? $tentative : null,
+        ]);
     }
 
     private function membre(Request $request): User

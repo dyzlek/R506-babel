@@ -1,5 +1,6 @@
 <?php
 
+use App\Reseau\EtatRechercheReseau;
 use Illuminate\Support\Str;
 
 return [
@@ -131,6 +132,11 @@ return [
     |
     */
 
-    'serializable_classes' => false,
+    // Babel : seulement l'état d'une recherche réseau (App\Reseau\EtatRechercheReseau), une classe finale sans méthode
+    // magique (ni __wakeup ni __destruct) : elle ne peut servir à aucune « gadget chain ». Toute autre classe reste
+    // refusée. Sans cette ligne, le cache en base relit l'état comme un objet incomplet, et la recherche « disparaît ».
+    'serializable_classes' => [
+        EtatRechercheReseau::class,
+    ],
 
 ];

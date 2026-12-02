@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Exceptions\ErreurApi;
+use App\Models\Bibliotheque;
+use App\Reseau\ClientPair;
+use App\Reseau\RechercheReseau;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Throwable;
+
+/**
+ * V15 : une tâche par pair (livrable 4). Elle appelle POST /recherches chez lui (2 secondes au plus, ClientPair),
+ * puis range le résultat dans la recherche, qui le publie aussitôt (« resultat ») : l'application web voit
+ * arriver les pairs un par un, le plus rapide d'abord.
+ *
+ * En file d'attente (QUEUE_CONNECTION=database, « php artisan queue:work ») : la requête HTTP de l'application web
+ * n'attend pas les pairs. Les tâches d'une même recherche sont indépendantes : avec plusieurs « queue:work »,
+ * elles partent en parallèle ; avec un seul, l'une après l'autre (2 secondes au plus chacune).
+ *
+ * Une seule tentative : rejouer une recherche 2 minutes plus tard n'aurait plus de sens pour la personne qui
+ * attend. Toute panne donne « sans_reponse », pour que la recherche se termine quand même.
+ */
+class InterrogerPair implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 1;
+
+    public int $timeout = 15;
+
+    /** Seulement des valeurs simples : la tâche est sérialisée pour aller en file (jamais le moteur ni un client HTTP). */
+    public function __construct(
+        public string $recherche,
+        public int $pairId,
+        public string $texte,
+        public string $mode,
+    ) {}
+
+    public function handle(ClientPair $client, RechercheReseau $recherches): void
+    {
+        $pair = Bibliotheque::query()->findOrFail($this->pairId);
+
+        try {
+            $reponse = $client->envoyer($pair, '/recherches', 'ResultatRecherche', ['texte' => $this->texte, 'mode' => $this->mode]);
+            $resultat = ['statut' => 'trouve', 'adresse' => $reponse['adresse'], 'texte_normalise' => $reponse['texte_normalise']];
+        } catch (ErreurApi $erreur) {
+            // 429 chez lui : occupé, ce n'est pas un échec. Le reste (éteint, trop lent, hors contrat) : sans réponse.
+            $resultat = ['statut' => $erreur->code() === 'ERR_PEER_BUSY' ? 'occupe' : 'sans_reponse', 'adresse' => null, 'texte_normalise' => null];
+        }
+
+        $recherches->ajouter($this->recherche, ['bibliotheque' => $pair->identifiant, ...$resultat, 'recu_le' => now()->toIso8601String()]);
+    }
+
+    /** Une panne imprévue (base, cache…) : le pair compte comme sans réponse, et la recherche peut se terminer. */
+    public function failed(?Throwable $exception): void
+    {
+        $pair = Bibliotheque::query()->find($this->pairId);
+        if ($pair !== null) {
+            app(RechercheReseau::class)->ajouter($this->recherche, [
+                'bibliotheque' => $pair->identifiant,
+                'statut' => 'sans_reponse',
+                'adresse' => null,
+                'texte_normalise' => null,
+                'recu_le' => now()->toIso8601String(),
+            ]);
+        }
+    }
+}

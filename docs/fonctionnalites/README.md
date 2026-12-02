@@ -49,6 +49,7 @@ Le contrat d'API commun (v1.1.0, [`docs/contrat/openapi.yaml`](../contrat/openap
 | 29 | [L'état du réseau dans le back-office](29-etat-du-reseau.md) | #32 (écran) | A9 |
 | 30 | [Documenter l'API en OpenAPI](30-openapi.md) | #38 | — |
 | 31 | [Entretien : liens expirés, avatar, tâches planifiées](31-entretien.md) | — | — |
+| 32 | [Le réseau : annuaire, client réseau, recherche réseau](32-reseau.md) | #31 à #34, #36 | V13, V15, V16, V21, M12, A9, B1 |
 
 ## Vérifier soi-même
 

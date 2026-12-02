@@ -4,7 +4,7 @@
 
 - **Scramble** (`dedoc/scramble`) est installé. Il **lit le code** (routes, FormRequest, Resources, codes de retour) et en déduit la documentation OpenAPI 3.1, sans annotations à écrire à la main.
 - En local, la documentation interactive est sur **`http://localhost:8000/docs/api`**.
-- Le fichier est exporté : **[`docs/openapi.json`](../openapi.json)** (46 routes), par `php artisan scramble:export` (`export_path` dans `config/scramble.php`). Ses chemins s'écrivent comme dans le contrat (`/identite`, `/app/moi`…), grâce à `api_path => 'api/v1'`.
+- Le fichier est exporté : **[`docs/openapi.json`](../openapi.json)** (55 routes), par `php artisan scramble:export` (`export_path` dans `config/scramble.php`). Ses chemins s'écrivent comme dans le contrat (`/identite`, `/app/moi`…), grâce à `api_path => 'api/v1'`.
 - **À ne pas confondre avec le contrat** ([`docs/contrat/openapi.yaml`](../contrat/openapi.yaml)) : celui de Scramble **décrit** ce que fait notre code, le contrat **dit** ce qu'il doit faire. C'est le contrat que les tests vérifient ([27](27-contrat-api-commun.md)).
 - L'export affiche un avertissement sur `LotResource`. Cette classe met en forme **toutes** les listes, et Scramble ne peut pas deviner ce qu'elles contiennent. Nos réponses n'en sont pas changées : les tests les comparent au contrat.
 

@@ -1,16 +1,16 @@
 # 27 · Le contrat d'API commun (issue #5)
 
-## Où on en est (1er décembre)
+## Où on en est (2 décembre)
 
 Le contrat **v1.1.0** est dans [`docs/contrat/openapi.yaml`](../contrat/openapi.yaml), copie exacte du fichier de Moodle. **C'est lui qui fait foi** pour les routes, les champs, les statuts et les codes. Une réponse qui s'en écarte, même d'un nom de champ, compte comme un échec.
 
 | | Routes | Écrites | Restent |
 |---|---|---|---|
-| Porte réseau (`/api/v1`) | 8 | 7 | 1 |
-| Porte application (`/api/v1/app`) | 47 | 39 | 8 |
-| **Total** | **55** | **46** | **9** |
+| Porte réseau (`/api/v1`) | 8 | 8 | 0 |
+| Porte application (`/api/v1/app`) | 47 | 47 | 0 |
+| **Total** | **55** | **55** | **0** |
 
-Les 46 routes écrites sont alignées : chemins, formats, statuts, codes d'erreur et limites. Les tests comparent chacune de leurs réponses au contrat. **Le testeur de la plateforme n'a pas encore été lancé** : il faut d'abord s'annoncer à l'annuaire ([annuaire et testeur](../contrat/annuaire-et-testeur.md)).
+Les 9 dernières routes et le client réseau sont décrits dans la [fiche 32](32-reseau.md). Les 55 routes sont alignées : chemins, formats, statuts, codes d'erreur et limites. Les tests comparent chacune de leurs réponses au contrat. **Le testeur de la plateforme n'a pas encore été lancé** : il faut d'abord s'annoncer à l'annuaire ([annuaire et testeur](../contrat/annuaire-et-testeur.md)).
 
 Contrôle anti-pièges du fichier : aucun caractère invisible, aucun commentaire caché, et les descriptions sont identiques au texte affiché sur la page. Il ne reprend aucune des consignes cachées du PDF du cahier des charges.
 
@@ -49,7 +49,7 @@ Ce que ces tests **ne prouvent pas** : le *sens* des réponses (un score faux ma
 | longueurs maximales | un seul endroit : `App\Babel\Contrat` | |
 | base de données | une nouvelle migration | [MLD](../correspondance-mld.md) |
 
-## C. Ce qui reste : 9 routes
+## C. Les 9 dernières routes (écrites le 2 décembre, [fiche 32](32-reseau.md))
 
 ★ = story *Indispensable*, donc probablement vérifiée par le testeur. C'est **déduit** du cahier des charges : la liste exacte n'est pas publiée.
 
@@ -64,12 +64,7 @@ Ce que ces tests **ne prouvent pas** : le *sens* des réponses (un score faux ma
 |   | `GET /app/bibliotheques/{identifiant}/pages-populaires` | celles d'un pair, filtrées de la même façon | oui |
 |   | `GET /app/moi/import` | combien d'adresses restent à convertir | non |
 
-**Des routes déjà écrites attendent aussi le client réseau (#34) :**
-
-- lire une page d'un pair (`GET /app/pages/{adresse}?bibliotheque=…`) répond **502 `ERR_PEER_UNREACHABLE`** ;
-- le passage d'un lien court n'est pas vérifié si la page est chez un pair ;
-- les adresses importées ne sont pas encore converties ;
-- les textes bannis ne sont pas cherchés dans les pages des pairs.
+**Avec le client réseau (#34), les routes déjà écrites lisent aussi chez les pairs :** la page d'un pair (`GET /app/pages/{adresse}?bibliotheque=…`), le passage d'un lien court, la conversion des adresses importées, et les textes bannis dans les pages des pairs au moment de publier.
 
 ## D. Points à trancher ou à demander
 
@@ -98,6 +93,6 @@ Le seed crée une collection publique, dont le testeur a besoin, et **un seul fa
 
 ## F. La suite
 
-1. `POST /lectures` et `GET /app/infos`, puis la recherche réseau et le client réseau (#33, #34).
-2. S'annoncer à l'annuaire, lancer le testeur et corriger jusqu'au vert.
-3. Les autres routes, puis Reverb. En attendant, `temps_reel` vaut `null`, et `GET /app/recherches-reseau/{identifiant}` suffit.
+1. ~~`POST /lectures`, `GET /app/infos`, la recherche réseau, le client réseau, les autres routes~~ : faits le 2 décembre.
+2. S'annoncer à l'annuaire (`BABEL_SECRET_ANNONCE`, `APP_URL` = ngrok, `php artisan reseau:annoncer`), lancer le testeur et corriger jusqu'au vert.
+3. Reverb. En attendant, `temps_reel` vaut `null`, et `GET /app/recherches-reseau/{identifiant}` suffit (le contrat le prévoit).

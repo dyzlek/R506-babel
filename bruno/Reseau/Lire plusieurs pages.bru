@@ -1,0 +1,36 @@
+meta {
+  name: Lire plusieurs pages
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/lectures
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "adresses": ["0-w1-s1-v1:1", "0-w1-s1-v33:1"]
+  }
+}
+
+tests {
+  test("statut 200, même avec une adresse refusée", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("une réponse par adresse, dans l'ordre", function () {
+    const e = res.getBody().elements;
+    expect(e[0].texte.length).to.equal(3200);
+    expect(e[1].erreurs[0].code).to.equal("ERR_OUT_OF_BOUNDS");
+  });
+}
+
+docs {
+  Porte réseau (B1) : de 1 à 50 adresses. Les pairs s'en servent pour vérifier nos pages contre leurs textes bannis.
+}

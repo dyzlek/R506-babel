@@ -1,0 +1,28 @@
+meta {
+  name: État de la recherche réseau
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/recherches-reseau/{{rechercheReseau}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("en cours ou terminée", function () {
+    expect(["en_cours", "terminee"]).to.include(res.getBody().etat);
+  });
+}
+
+docs {
+  À envoyer après « Lancer une recherche réseau ». Sans temps réel, l'application web interroge cette route.
+}
