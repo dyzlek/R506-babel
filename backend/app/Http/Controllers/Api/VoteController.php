@@ -12,6 +12,7 @@ use App\Http\Resources\LotResource;
 use App\Http\Resources\VoteResource;
 use App\Models\Adresse;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
@@ -27,9 +28,9 @@ use Illuminate\Support\Facades\DB;
 class VoteController extends Controller
 {
     /** Mes votes, du plus récent au plus ancien. */
-    public function index(ListeRequest $request): LotResource
+    public function index(ListeRequest $request, #[CurrentUser] User $membre): LotResource
     {
-        $votes = $this->membre($request)->votes()
+        $votes = $membre->votes()
             ->with('adresse.bibliotheque')
             ->latest('created_at')
             ->orderByDesc('adresse_id') // la table n'a pas d'id : départage deux votes de la même seconde
@@ -38,9 +39,8 @@ class VoteController extends Controller
         return new LotResource($votes, VoteResource::class);
     }
 
-    public function update(VoterRequest $request, string $adresse, Designation $designation): EtatVoteResource
+    public function update(VoterRequest $request, string $adresse, Designation $designation, #[CurrentUser] User $membre): EtatVoteResource
     {
-        $membre = $this->membre($request);
         $page = $designation->page($adresse, $request->query('bibliotheque'));
 
         // upsert : UNE requête qui crée la ligne si elle manque, sinon change la valeur (clé composée
@@ -56,9 +56,8 @@ class VoteController extends Controller
     }
 
     /** Sans vote à retirer, la réponse est la même. Et retirer n'enregistre rien : l'adresse est seulement cherchée. */
-    public function destroy(Request $request, string $adresse, Designation $designation): EtatVoteResource
+    public function destroy(Request $request, string $adresse, Designation $designation, #[CurrentUser] User $membre): EtatVoteResource
     {
-        $membre = $this->membre($request);
         $designation->exigerUnePage($adresse);
         $bibliotheque = $designation->bibliotheque($request->query('bibliotheque'));
 
@@ -68,11 +67,5 @@ class VoteController extends Controller
         }
 
         return new EtatVoteResource(new ContextePage($bibliotheque, $adresse, $membre));
-    }
-
-    private function membre(Request $request): User
-    {
-        /** @var User */
-        return $request->user();
     }
 }

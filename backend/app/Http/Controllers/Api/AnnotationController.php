@@ -12,7 +12,7 @@ use App\Http\Resources\AnnotationResource;
 use App\Http\Resources\LotResource;
 use App\Models\Annotation;
 use App\Models\User;
-use Illuminate\Http\Request;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
@@ -28,9 +28,9 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
 class AnnotationController extends Controller
 {
     /** Publiques et privées, la plus récente d'abord. */
-    public function index(ListeRequest $request): LotResource
+    public function index(ListeRequest $request, #[CurrentUser] User $membre): LotResource
     {
-        $annotations = $this->membre($request)->annotations()
+        $annotations = $membre->annotations()
             ->with(['user', 'adresse.bibliotheque'])
             ->latest()
             ->latest('id')
@@ -40,12 +40,12 @@ class AnnotationController extends Controller
     }
 
     /** M6 : annoter une page (d'ici, ou d'ailleurs comme un marque-page, M13). 201. */
-    public function store(AnnoterRequest $request, Designation $designation, Moderation $moderation): AnnotationResource
+    public function store(AnnoterRequest $request, Designation $designation, Moderation $moderation, #[CurrentUser] User $membre): AnnotationResource
     {
         $page = $designation->page($request->validated('adresse'), $request->validated('bibliotheque'));
 
         // Plusieurs annotations du même membre sur la même page sont permises : le MLD n'a pas d'unicité.
-        $annotation = $this->membre($request)->annotations()->create([
+        $annotation = $membre->annotations()->create([
             'adresse_id' => $page->id,
             ...$request->safe()->only(['contenu', 'est_publique']),
         ]);
@@ -84,11 +84,5 @@ class AnnotationController extends Controller
         }
 
         return new AnnotationResource($annotation);
-    }
-
-    private function membre(Request $request): User
-    {
-        /** @var User */
-        return $request->user();
     }
 }
