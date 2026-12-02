@@ -28,19 +28,13 @@ final class Designation
     /** F5 en mode page. À appeler seule pour lire : lire n'enregistre rien. */
     public function exigerUnePage(string $adresse): void
     {
-        $resultat = $this->validateur->validerPage($adresse);
-        if (! $resultat->valide) {
-            throw ErreurApi::depuisValidation($resultat);
-        }
+        $this->exiger($this->validateur->validerPage($adresse));
     }
 
     /** Une page ou un livre entier : seul un lien court peut viser un livre (règle 4). */
     public function pageOuLivre(string $adresse, mixed $bibliotheque = null): Adresse
     {
-        $resultat = $this->validateur->valider($adresse);
-        if (! $resultat->valide) {
-            throw ErreurApi::depuisValidation($resultat);
-        }
+        $this->exiger($this->validateur->valider($adresse));
 
         return Adresse::enregistrer($this->bibliotheque($bibliotheque), $adresse);
     }
@@ -94,5 +88,13 @@ final class Designation
 
         return Bibliotheque::query()->connues()->where('identifiant', $identifiant)->first()
             ?? throw ErreurApi::une('ERR_UNKNOWN_LIBRARY', $champ, 'Cette bibliothèque ne fait pas partie du réseau.');
+    }
+
+    /** Adresse refusée par F5 : toutes ses erreurs d'un coup, 422 (ou 404 si elle est seulement hors limites). */
+    private function exiger(ResultatValidation $resultat): void
+    {
+        if (! $resultat->valide) {
+            throw ErreurApi::depuisValidation($resultat);
+        }
     }
 }

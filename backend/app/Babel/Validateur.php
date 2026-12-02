@@ -72,9 +72,11 @@ final class Validateur
             $this->verifierNombre($mur, 'mur', 'Le mur', Moteur::MURS),
             $this->verifierNombre($etagere, 'etagere', 'L\'étagère', Moteur::ETAGERES),
             $this->verifierNombre($volume, 'volume', 'Le volume', Moteur::VOLUMES),
-            $page === null
-                ? ($pageObligatoire ? $this->erreur(self::SYNTAXE, 'page', 'Il manque le numéro de page.') : null)
-                : $this->verifierNombre($page, 'page', 'La page', Moteur::PAGES),
+            match (true) {
+                $page !== null => $this->verifierNombre($page, 'page', 'La page', Moteur::PAGES),
+                $pageObligatoire => $this->erreur(self::SYNTAXE, 'page', 'Il manque le numéro de page.'),
+                default => null, // un livre : permis par valider(), pas par validerPage()
+            },
         ]));
         if ($erreurs !== []) {
             return $this->invalide($erreurs);

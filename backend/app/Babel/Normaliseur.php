@@ -17,10 +17,10 @@ use Normalizer;
  */
 final class Normaliseur
 {
-    /** Modes exact et bruit : les cinq étapes. */
+    /** Modes exact et bruit : les cinq étapes, c'est-à-dire celles du mode page, puis 4 et 5. */
     public function normaliser(string $texte): string
     {
-        $texte = $this->etapes1a3($texte);
+        $texte = $this->normaliserPage($texte);
 
         // 4. Réduire les espaces qui se suivent à une seule.
         $texte = $this->remplacer('/ {2,}/', ' ', $texte);
@@ -34,11 +34,6 @@ final class Normaliseur
      * réduire ou retirer des espaces en ferait un autre texte, donc une autre adresse.
      */
     public function normaliserPage(string $texte): string
-    {
-        return $this->etapes1a3($texte);
-    }
-
-    private function etapes1a3(string $texte): string
     {
         // La fonction accepte tout : les octets qui ne forment pas de l'UTF-8 valide sont d'abord
         // remplacés par « ? », qui devient une espace à l'étape 3 (sinon preg_replace renverrait null).
