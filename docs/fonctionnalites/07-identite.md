@@ -2,7 +2,11 @@
 
 ## Ce qui est fait
 
-`GET /api/identite` (publique) → `{"data": {"identifiant", "nom", "description", "empreinte"}}`.
+`GET /api/v1/identite` (publique) → `{identifiant, nom, description, empreinte_cle, algorithme, contrat, application_web}`.
+
+- `description` n'est jamais `null` : sans description, c'est un texte vide.
+- `algorithme` vient du moteur (`Moteur::ALGORITHME`), `contrat` de `App\Babel\Contrat::VERSION` (`1.1.0`).
+- `application_web` est l'adresse publique de notre application web (`BIBLIOTHEQUE_APPLICATION_WEB` dans le `.env`), ou `null`.
 
 - `App\Babel\IdentiteLocale::lire()` fabrique l'objet `Identite` ; `IdentiteResource` le met en forme.
 - **Depuis l'issue #25** : identifiant, nom et description viennent de la **ligne locale de la table `bibliotheques`** (`est_locale = true`), que l'administrateur modifie dans le back-office ([21](21-configurer-la-bibliotheque.md)).

@@ -1,11 +1,11 @@
 meta {
   name: Modifier mon pseudo
   type: http
-  seq: 10
+  seq: 6
 }
 
 patch {
-  url: {{baseUrl}}/api/user
+  url: {{baseUrl}}/api/v1/app/moi
   body: json
   auth: bearer
 }
@@ -25,7 +25,10 @@ body:json {
 }
 
 tests {
-  test("200", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
+  });
+  test("pseudo", function () {
+    expect(res.getBody().pseudo).to.equal("testeur");
   });
 }

@@ -1,0 +1,34 @@
+meta {
+  name: Renommer
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/api/v1/app/moi/marque-pages/{{marquePageId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "titre": "Renommé"
+  }
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("titre", function () {
+    expect(res.getBody().titre).to.equal("Renommé");
+  });
+}

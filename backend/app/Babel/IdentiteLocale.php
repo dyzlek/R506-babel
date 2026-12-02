@@ -22,10 +22,12 @@ final class IdentiteLocale
         return new Identite(
             identifiant: $ici->identifiant,
             nom: $ici->nom,
-            description: $ici->description,
+            description: $ici->description ?? '', // le contrat veut une chaîne vide, pas null
             // F8 : 64 caractères hexadécimaux. Calculée par le moteur à chaque fois, jamais recopiée :
             // c'est la vraie clé en service qui compte, pas ce qu'on aurait noté en base.
             empreinte: $this->moteur->empreinte(),
+            // L'adresse de notre application web dépend du serveur où on l'installe : c'est de la configuration.
+            applicationWeb: config('bibliotheque.application_web'),
         );
     }
 }

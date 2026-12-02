@@ -1,0 +1,43 @@
+meta {
+  name: Se connecter
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/auth/connexion
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "email": "test@example.com",
+    "mot_de_passe": "password"
+  }
+}
+
+script:post-response {
+  // Gardé en mémoire seulement, jamais écrit dans un fichier. Les autres requêtes l'envoient
+  // dans l'en-tête Authorization: Bearer.
+  if (res.getStatus() === 200) {
+    bru.setEnvVar("jeton", res.getBody().jeton);
+  }
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("type", function () {
+    expect(res.getBody().type).to.equal("Bearer");
+  });
+}
+
+docs {
+  Compte de démonstration du seeder : test@example.com, mot de passe « password ». À lancer en premier : les requêtes des membres utilisent ce jeton. 5 essais par minute au plus (429 ensuite).
+}

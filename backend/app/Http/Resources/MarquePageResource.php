@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Un marque-page (M2, M3). Pas de user_id : on ne voit que les siens.
+ * Schéma MarquePage du contrat (M2, M3). Rien sur le membre : on ne voit que les siens.
  *
  * @mixin MarquePage
  */
@@ -17,9 +17,10 @@ class MarquePageResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => (string) $this->id,
+            ...$this->adresse->designation(),
             'titre' => $this->titre,
-            'page' => new AdresseResource($this->whenLoaded('adresse')),
+            'a_convertir' => $this->a_convertir,
             'cree_le' => $this->created_at?->toIso8601String(),
         ];
     }

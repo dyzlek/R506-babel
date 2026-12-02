@@ -1,30 +1,42 @@
-# 11 · Comptes : inscription, connexion, jetons (issue #16)
+# 11 · Comptes : inscription, connexion, jetons (issue #16 : V19, M1)
 
 ## Ce qui est fait
 
-**Notre front Angular** utilise la **session** (cookie HttpOnly), par les routes de **Fortify** en JSON :
+Tout passe par des **jetons Sanctum**, comme le demande le contrat. L'API n'accepte aucun cookie.
 
-1. `GET /sanctum/csrf-cookie` (dépose le cookie `XSRF-TOKEN`) ;
-2. `POST /register` (pseudo, email, password, password_confirmation) ou `POST /login` ;
-3. `GET /api/user` → `UtilisateurResource` (id, pseudo, email, role) ;
-4. `POST /logout`.
+| Route (`/api/v1/app…`) | Réponse |
+|---|---|
+| `POST /auth/inscription` (`pseudo`, `email`, `mot_de_passe`) | 201 `{jeton, type: "Bearer", utilisateur}` |
+| `POST /auth/connexion` (`email`, `mot_de_passe`) | 200, la même forme |
+| `POST /auth/deconnexion` | 204, **seul le jeton de cet appel** est révoqué |
+| `GET /moi` | `{id, pseudo, email, role, cree_le}` |
 
-**Les clients extérieurs** (Bruno, scripts) utilisent des **jetons** : `POST /api/tokens` (email, password, nom) → jeton montré **une seule fois** ; `DELETE /api/tokens/courant` le révoque.
+Le client renvoie ensuite `Authorization: Bearer <jeton>` à chaque requête.
 
-Autres points :
-
-- `CreateNewUser` refuse si les inscriptions sont fermées (403 `ERR_REGISTRATION_CLOSED`, réglage A8, [21](21-configurer-la-bibliotheque.md)).
-- `VerifierIdentifiants` (branché sur `Fortify::authenticateUsing`) refuse un compte **suspendu**.
-- L'écouteur `NoterDerniereConnexion` date `derniere_connexion_le` à chaque connexion (utile pour A1 et A11).
+- `AuthController`, `InscriptionRequest`, `ConnexionRequest`, `SessionResource`.
+- **Inscription** : 403 `ERR_REGISTRATION_CLOSED` si les inscriptions sont fermées (A8), avant même de regarder le formulaire. Pseudo ou email déjà pris : **409 `ERR_ALREADY_EXISTS`**, une erreur par champ (`App\Actions\RefuserDoublons`).
+- **Connexion** : email inconnu, mot de passe faux ou compte GitHub sans mot de passe donnent **exactement le même** 401 `ERR_INVALID_CREDENTIALS`. Compte suspendu : 403 `ERR_ACCOUNT_SUSPENDED`, **seulement si le mot de passe est juste**.
+- `NoterDerniereConnexion` date `derniere_connexion_le` à chaque connexion (A1, A11).
+- Limites : pseudo ≤ 30, mot de passe ≥ 8 caractères, sans autre règle. Ce sont celles du contrat.
 - Vérification de l'email et réinitialisation du mot de passe **retirées** : le CDC les écarte.
 
 ## Pourquoi
 
-- **Session pour notre front, jeton pour les autres.** Un jeton gardé dans `localStorage` peut être volé par une faille XSS ; un cookie HttpOnly ne se lit pas en JavaScript. Le même `auth:sanctum` accepte les deux.
-- Session = **CSRF** : le front renvoie l'en-tête `X-XSRF-TOKEN` à chaque requête qui modifie (sinon 419). CORS est restreint à `FRONTEND_URL` avec `supports_credentials`.
-- `POST /api/tokens` est limité (`throttle:5,1,jetons`) et répond un **refus vague** (401 `ERR_INVALID_CREDENTIALS`) : on ne dit pas si c'est l'email ou le mot de passe qui est faux, pour ne pas aider à deviner les comptes.
-- **Authentification ≠ autorisation** : `auth:sanctum` dit *qui* envoie la requête (401 sinon). Une Policy dit *s'il a le droit* (403).
+- **Un jeton et pas la session par cookie.** C'est le contrat qui l'impose : toutes les applications web doivent pouvoir parler à toutes les bibliothèques de la même façon. Les deux ont un défaut, à savoir expliquer :
+  - un **cookie HttpOnly** ne se lit pas en JavaScript (un script injecté ne peut pas le voler), mais le navigateur l'envoie tout seul, d'où le besoin d'une protection **CSRF** ;
+  - un **jeton** n'est jamais envoyé tout seul (pas de CSRF), mais l'application web doit le garder quelque part, et un script injecté (**XSS**) peut le lire. Il faudra donc soigner la protection XSS d'Angular.
+- **Une session du site n'ouvre pas l'API.** Par défaut, `auth:sanctum` accepte aussi la session web. On l'a coupé (`guard => []` et `stateful => []` dans `config/sanctum.php`). Sinon, un administrateur connecté à `/admin` pourrait être visé par une attaque CSRF sur l'API, qui n'a pas de protection contre ça. Un test le vérifie.
+- **La base ne garde que le SHA-256 du jeton** : une fuite de la base ne donne aucun jeton utilisable. Le jeton en clair n'est montré qu'une fois.
+- **Refus vague** : le même message pour un email inconnu et pour un mot de passe faux. C'est une protection **partielle**, à savoir dire. Un email inconnu répond plus vite (aucun mot de passe à comparer), et l'inscription répond 409 pour un email pris, comme le veut le contrat. Les limites de débit ralentissent ceux qui essaieraient d'en profiter.
+- **409 et non 422 pour un doublon** : la requête est bien formée, c'est l'état de la base qui la refuse. L'**index unique** tranche si deux inscriptions arrivent en même temps : le contrôleur transforme cette erreur en 409, pas en 500.
+- **Deux limites sur la connexion** : 5 essais par minute pour un email et une IP (contre qui vise un compte), et 30 par minute pour une IP (contre qui essaie plein d'emails). L'inscription est limitée à 20 par minute.
+- **`role` n'est jamais lu** dans la requête : on ne devient pas administrateur en l'ajoutant.
+- **Authentification ≠ autorisation** : `auth:sanctum` dit *qui* envoie la requête (401 sinon), une Policy dit *s'il a le droit*.
+
+## À savoir
+
+Les routes de **Fortify** (`/login`, `/register`…) existent encore, pour les pages Blade du starter kit et pour `/admin`. L'application web ne s'en sert pas.
 
 ## Tests
 
-`tests/Feature/Api/ComptesTest.php` (16 tests). Bruno : dossier `Compte` (« Créer un jeton » range le jeton dans `{{jeton}}`).
+`tests/Feature/Api/ComptesTest.php`. Bruno : dossier `Compte` (« Se connecter » range le jeton dans `{{jeton}}`).

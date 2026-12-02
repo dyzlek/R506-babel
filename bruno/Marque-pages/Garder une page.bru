@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/marque-pages
+  url: {{baseUrl}}/api/v1/app/moi/marque-pages
   body: json
   auth: bearer
 }
@@ -20,26 +20,31 @@ headers {
 
 body:json {
   {
-    "adresse": "0-w1-s1-v1:{{numeroDePage}}",
+    "adresse": "7-w1-s1-v1:{{numeroDePage}}",
     "titre": "Trouvée avec Bruno"
   }
 }
 
 script:pre-request {
-  // Une page au hasard du premier volume, pour pouvoir relancer la requête sans tomber sur un doublon.
+  // Une page au hasard du premier volume, pour relancer la requête sans tomber sur un doublon.
   bru.setVar("numeroDePage", Math.floor(Math.random() * 410) + 1);
 }
 
 script:post-response {
   if (res.getStatus() === 201) {
-    bru.setVar("marquePageId", res.getBody().data.id);
+    bru.setVar("marquePageId", res.getBody().id);
+    bru.setVar("adresseGardee", res.getBody().adresse);
   }
 }
 
 tests {
-  test("201 avec la page et sa bibliothèque", function () {
+  test("statut 201", function () {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().data.titre).to.equal("Trouvée avec Bruno");
-    expect(res.getBody().data.page.locale).to.equal(true);
+  });
+  test("titre", function () {
+    expect(res.getBody().titre).to.equal("Trouvée avec Bruno");
+  });
+  test("a_convertir", function () {
+    expect(res.getBody().a_convertir).to.equal(false);
   });
 }

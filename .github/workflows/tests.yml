@@ -57,10 +57,12 @@ jobs:
           php artisan babel:cle --no-interaction
           php artisan babel:verifier
 
+      # Avant le build : les tests doivent passer juste après un clone et « composer install », comme chez
+      # le correcteur (withoutVite() dans tests/TestCase.php, clé de test dans phpunit.xml).
+      - name: Lancer Pint, PHPStan et les tests Pest
+        run: composer ci:check
+
       - name: Construire les assets (pages du starter kit)
         run: |
           npm ci
           npm run build
-
-      - name: Lancer Pint, PHPStan et les tests Pest
-        run: composer ci:check

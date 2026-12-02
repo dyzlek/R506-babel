@@ -1,13 +1,18 @@
 meta {
   name: Mes recherches
   type: http
-  seq: 14
+  seq: 8
 }
 
 get {
-  url: {{baseUrl}}/api/recherches
+  url: {{baseUrl}}/api/v1/app/moi/recherches?lot=1&taille=10
   body: none
   auth: bearer
+}
+
+params:query {
+  lot: 1
+  taille: 10
 }
 
 auth:bearer {
@@ -19,7 +24,13 @@ headers {
 }
 
 tests {
-  test("200", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
+  });
+  test("lot", function () {
+    expect(res.getBody().lot).to.equal(1);
+  });
+  test("taille", function () {
+    expect(res.getBody().taille).to.equal(10);
   });
 }

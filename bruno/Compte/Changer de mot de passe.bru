@@ -1,11 +1,11 @@
 meta {
   name: Changer de mot de passe
   type: http
-  seq: 11
+  seq: 7
 }
 
-put {
-  url: {{baseUrl}}/api/user/password
+patch {
+  url: {{baseUrl}}/api/v1/app/moi
   body: json
   auth: bearer
 }
@@ -20,14 +20,17 @@ headers {
 
 body:json {
   {
-    "current_password": "password",
-    "password": "password",
-    "password_confirmation": "password"
+    "mot_de_passe": "password",
+    "mot_de_passe_actuel": "password"
   }
 }
 
 tests {
-  test("204, les jetons sont coupés : en recréer un", function () {
-    expect(res.getStatus()).to.equal(204);
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
   });
+}
+
+docs {
+  Remet le même mot de passe, pour que la collection marche encore. Les autres jetons sont révoqués, pas celui-ci.
 }

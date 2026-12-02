@@ -1,0 +1,25 @@
+meta {
+  name: Mes liens courts
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/moi/liens-courts
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

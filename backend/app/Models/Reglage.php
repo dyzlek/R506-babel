@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Babel\Contrat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
@@ -31,14 +32,14 @@ class Reglage extends Model
     public const QUOTA_PUBLICATIONS = 'quota_publications_par_minute';
 
     /**
-     * Valeurs d'une bibliothèque neuve. Le CDC ne fixe aucun chiffre : choix du groupe (issue #26).
-     * 60 lectures par minute laissent un humain lire et une bibliothèque voisine relayer une recherche ;
-     * 10 créations par minute suffisent à un visiteur honnête et freinent un robot.
+     * Valeurs d'une bibliothèque neuve. Le contrat impose d'accepter au moins 60 requêtes par minute et par
+     * IP sur la porte réseau, et applique la même limite aux actions sans compte (liens courts, signalements,
+     * recherches sur le réseau). On peut donner plus, jamais moins : voir quotaApi() et quotaPublications().
      */
     public const PAR_DEFAUT = [
         self::INSCRIPTIONS_OUVERTES => '1',
-        self::QUOTA_API => '60',
-        self::QUOTA_PUBLICATIONS => '10',
+        self::QUOTA_API => '120',
+        self::QUOTA_PUBLICATIONS => '60',
     ];
 
     protected static function booted(): void
@@ -71,11 +72,11 @@ class Reglage extends Model
 
     public static function quotaApi(): int
     {
-        return max(1, (int) static::valeur(self::QUOTA_API));
+        return max(Contrat::QUOTA_MIN_PAR_MINUTE, (int) static::valeur(self::QUOTA_API));
     }
 
     public static function quotaPublications(): int
     {
-        return max(1, (int) static::valeur(self::QUOTA_PUBLICATIONS));
+        return max(Contrat::QUOTA_MIN_PAR_MINUTE, (int) static::valeur(self::QUOTA_PUBLICATIONS));
     }
 }

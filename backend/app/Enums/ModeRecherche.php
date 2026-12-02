@@ -2,9 +2,13 @@
 
 namespace App\Enums;
 
-/** RECHERCHE.mode : les deux modes qu'un membre lance (le mode page sert à la migration, pas à l'historique). */
+/**
+ * RECHERCHE.mode : les trois modes du moteur. Le MLD n'en gardait que deux ; le contrat d'API garde aussi
+ * « page » dans l'historique. L'interface ne propose que exact et bruit (V5).
+ */
 enum ModeRecherche: string
 {
     case Exact = 'exact';
     case Bruit = 'bruit';
+    case Page = 'page';
 }

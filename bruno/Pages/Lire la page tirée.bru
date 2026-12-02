@@ -1,0 +1,25 @@
+meta {
+  name: Lire la page tirée
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/pages/{{adresseAuHasard}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}
+
+docs {
+  À lancer après « Page au hasard ».
+}

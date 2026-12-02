@@ -2,11 +2,11 @@
 
 namespace App\Http\Requests;
 
+use App\Babel\Contrat;
+use App\Rules\Texte;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * POST /api/collections (M4, M5). Une collection naît vide ; les pages s'ajoutent ensuite.
- */
+/** M4, M5 : une collection naît vide, privée si rien n'est précisé. Les pages s'ajoutent ensuite. */
 class CreerCollectionRequest extends FormRequest
 {
     /** Tout membre connecté peut créer une collection : auth:sanctum suffit. */
@@ -19,10 +19,10 @@ class CreerCollectionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nom' => ['required', 'string', 'max:120'], // COLLECTION.nom texte(120)
-            // Le MLD ne fixe pas de taille : 2 000, comme une annotation (choix du groupe).
-            'description' => ['nullable', 'string', 'max:2000'],
-            'est_publique' => ['sometimes', 'boolean'], // privée par défaut (M5)
+            'nom' => ['required', 'string', 'max:'.Contrat::NOM_COLLECTION_MAX],
+            'description' => ['nullable', new Texte(Contrat::DESCRIPTION_COLLECTION_MAX)],
+            // boolean:strict : true ou false, pas 1, "1" ou "0".
+            'est_publique' => ['sometimes', 'boolean:strict'],
         ];
     }
 }

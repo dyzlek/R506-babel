@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/identite
+  url: {{baseUrl}}/api/v1/identite
   body: none
   auth: none
 }
@@ -15,14 +15,13 @@ headers {
 }
 
 tests {
-  test("200 avec l'identité et une empreinte de 64 caractères", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    const data = res.getBody().data;
-    expect(Object.keys(data)).to.eql(["identifiant", "nom", "description", "empreinte"]);
-    expect(data.empreinte).to.match(/^[0-9a-f]{64}$/);
   });
-}
-
-docs {
-  B6 : identifiant, nom, description, empreinte de la clé. Route publique, sans jeton. La clé n'est jamais renvoyée.
+  test("algorithme", function () {
+    expect(res.getBody().algorithme).to.equal("babel-moteur/v1");
+  });
+  test("contrat", function () {
+    expect(res.getBody().contrat).to.equal("1.1.0");
+  });
 }

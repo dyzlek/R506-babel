@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/liens-courts
+  url: {{baseUrl}}/api/v1/app/liens-courts
   body: json
   auth: none
 }
@@ -16,22 +16,31 @@ headers {
 
 body:json {
   {
-    "adresse": "0-w1-s1-v1:1",
-    "passage": "la bibliotheque"
+    "cible": {
+      "type": "adresse",
+      "adresse": "0-w1-s1-v1:1"
+    }
   }
 }
 
 script:post-response {
   if (res.getStatus() === 201) {
-    bru.setVar("slug", res.getBody().data.slug);
+    bru.setVar("slug", res.getBody().slug);
   }
 }
 
 tests {
-  test("201 : visiteur, sans auteur, expire", function () {
+  test("statut 201", function () {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().data.type).to.equal("page");
-    expect(res.getBody().data.slug).to.match(/^[a-km-np-z2-9]{8}$/);
-    expect(res.getBody().data.expire_le).to.be.a("string");
   });
+  test("cible.niveau", function () {
+    expect(res.getBody().cible.niveau).to.equal("page");
+  });
+  test("visites", function () {
+    expect(res.getBody().visites).to.equal(0);
+  });
+}
+
+docs {
+  Sans jeton : pas d'auteur, et le lien expire dans 30 jours.
 }

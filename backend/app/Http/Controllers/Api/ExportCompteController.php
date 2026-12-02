@@ -6,6 +6,7 @@ use App\Babel\ExportCompte;
 use App\Babel\ImportCompte;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ImporterCompteRequest;
+use App\Models\Bibliotheque;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -24,20 +25,18 @@ class ExportCompteController extends Controller
      */
     public function export(Request $request, ExportCompte $export): JsonResponse
     {
-        $fichier = 'babel-export-'.now()->format('Y-m-d').'.json';
+        $fichier = sprintf('babel-export-%s-%s.json', Bibliotheque::locale()->identifiant, now()->format('Y-m-d'));
 
         return response()
             ->json($export->pour($this->membre($request)), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
             ->header('Content-Disposition', 'attachment; filename="'.$fichier.'"')
-            ->header('Cache-Control', 'no-store, private');
+            ->header('Cache-Control', 'no-store');
     }
 
-    /** 201 : des marque-pages, collections et annotations sont créés. Le rapport dit combien. */
+    /** 202 : les données sont là, mais les adresses d'ailleurs restent à convertir en tâche de fond. */
     public function import(ImporterCompteRequest $request, ImportCompte $import): JsonResponse
     {
-        $rapport = $import->importer($this->membre($request), $request->validated());
-
-        return response()->json(['data' => $rapport], 201);
+        return response()->json($import->importer($this->membre($request), $request->fichier()), 202);
     }
 
     private function membre(Request $request): User

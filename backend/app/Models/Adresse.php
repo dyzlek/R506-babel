@@ -6,6 +6,8 @@ use App\Babel\Validateur;
 use App\Exceptions\RegleNonRespectee;
 use Database\Factories\AdresseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -26,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $empreinte
  * @property string $empreinte_livre
  * @property int|null $texte_banni_id
+ * @property-read int|string|null $votes_sum_valeur Présent seulement avec avecScore().
+ * @property-read int|null $marque_pages_count Présent seulement avec avecScore().
  * @property-read Vote $vote La ligne de votes, présente seulement quand l'adresse est chargée par User::pagesVotees().
  * @property-read CollectionPage $rangement La ligne de collection_pages, présente seulement quand l'adresse est chargée par Collection::pages().
  */
@@ -94,6 +98,48 @@ class Adresse extends Model
         $livre = sprintf('%s-w%d-s%d-v%d', $this->hexagone, $this->mur, $this->etagere, $this->volume);
 
         return $this->page === null ? $livre : $livre.':'.$this->page;
+    }
+
+    /**
+     * L'adresse telle que le contrat la montre partout : toujours avec sa bibliothèque, pour savoir où lire
+     * la page (M13). La relation « bibliotheque » doit être chargée (with) : pas de requête cachée.
+     *
+     * @return array{bibliotheque: string, adresse: string}
+     */
+    public function designation(): array
+    {
+        return ['bibliotheque' => $this->bibliotheque->identifiant, 'adresse' => $this->ecriture()];
+    }
+
+    /**
+     * Retrouver une adresse sans l'enregistrer, par son index unique (règle 2) : pour lire.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function designant(Builder $query, Bibliotheque $bibliotheque, string $adresse): void
+    {
+        $query->where('bibliotheque_id', $bibliotheque->id)->where('empreinte', self::empreinteDe($adresse));
+    }
+
+    /**
+     * Charge ce qu'il faut pour score() : deux sous-requêtes dans LA requête, quel que soit le nombre de pages.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function avecScore(Builder $query): void
+    {
+        $query->withSum('votes', 'valeur')->withCount('marquePages');
+    }
+
+    /**
+     * Le score d'une page (règle 10), calculé, jamais stocké : somme des votes (+1 ou −1) et nombre de
+     * marque-pages. Un total anonyme. La même formule pour les pages populaires, la page lue et le vote.
+     */
+    public function score(): int
+    {
+        return (int) $this->votes_sum_valeur + (int) $this->marque_pages_count;
     }
 
     /** Règle 4 : un livre entier est une adresse sans page. */

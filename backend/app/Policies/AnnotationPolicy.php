@@ -4,27 +4,23 @@ namespace App\Policies;
 
 use App\Models\Annotation;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
- * Règle 9 : une annotation appartient à un membre. Lui seul la voit par /api/annotations/{id},
- * la modifie ou la supprime (403 sinon). Les annotations publiques des autres se lisent par la
- * route publique d'une page (V14), qui ne montre jamais une annotation privée ou masquée.
+ * Règle 9 : une annotation appartient à un membre. Lui seul la modifie ou la supprime. Pour les autres,
+ * 404 et pas 403 (contrat) : « interdit » avouerait que cette annotation existe. Les annotations publiques
+ * se lisent avec la page (GET /app/pages/{adresse}, V14), qui n'en montre jamais une privée ou masquée.
  * Pas d'exception pour l'admin : il masque (Filament, A4), il ne réécrit pas.
  */
 class AnnotationPolicy
 {
-    public function view(User $user, Annotation $annotation): bool
+    public function update(User $user, Annotation $annotation): Response
     {
-        return $annotation->user_id === $user->id;
+        return $annotation->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
     }
 
-    public function update(User $user, Annotation $annotation): bool
+    public function delete(User $user, Annotation $annotation): Response
     {
-        return $annotation->user_id === $user->id;
-    }
-
-    public function delete(User $user, Annotation $annotation): bool
-    {
-        return $annotation->user_id === $user->id;
+        return $annotation->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
     }
 }

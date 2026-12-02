@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TextesBannis;
 
+use App\Babel\Contrat;
 use App\Babel\Moderation;
 use App\Enums\StatutTexteBanni;
 use App\Exceptions\ErreurApi;
@@ -69,7 +70,7 @@ class TexteBanniResource extends Resource
                     ->schema([
                         Textarea::make('texte')->required()->maxLength(3200)
                             ->helperText('Il sera normalisé (minuscules, sans accents…) comme une recherche.'),
-                        Textarea::make('motif')->maxLength(1000),
+                        Textarea::make('motif')->maxLength(Contrat::MOTIF_TEXTE_BANNI_MAX),
                     ])
                     ->action(function (array $data, Moderation $moderation): void {
                         try {

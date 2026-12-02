@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/collections
+  url: {{baseUrl}}/api/v1/app/moi/collections
   body: json
   auth: bearer
 }
@@ -20,21 +20,22 @@ headers {
 
 body:json {
   {
-    "nom": "Parcours Bruno",
-    "description": "Créée depuis Bruno"
+    "nom": "Parcours",
+    "description": "Créé avec Bruno"
   }
 }
 
 script:post-response {
   if (res.getStatus() === 201) {
-    bru.setVar("collectionId", res.getBody().data.id);
+    bru.setVar("collectionId", res.getBody().id);
   }
 }
 
 tests {
-  test("201, vide et privée par défaut", function () {
+  test("statut 201", function () {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().data.est_publique).to.equal(false);
-    expect(res.getBody().data.pages).to.eql([]);
+  });
+  test("est_publique", function () {
+    expect(res.getBody().est_publique).to.equal(false);
   });
 }

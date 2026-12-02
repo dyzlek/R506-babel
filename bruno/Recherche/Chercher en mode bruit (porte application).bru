@@ -1,0 +1,31 @@
+meta {
+  name: Chercher en mode bruit (porte application)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/recherches
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "texte": "la bibliothèque de babel",
+    "mode": "bruit"
+  }
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("texte_normalise", function () {
+    expect(res.getBody().texte_normalise).to.equal("la bibliotheque de babel");
+  });
+}

@@ -7,8 +7,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Une annotation de l'auteur lui-même (M6) : avec sa visibilité et son état de modération.
- * Les annotations publiques lues par tous passent par AnnotationPubliqueResource, plus courte.
+ * Schéma Annotation du contrat, partout où une annotation est montrée (M6, V14). De l'auteur, seulement son
+ * pseudo. « est_a_moi » dit à l'application web si elle peut proposer de la modifier ; la vraie protection
+ * reste AnnotationPolicy.
  *
  * @mixin Annotation
  */
@@ -18,13 +19,18 @@ class AnnotationResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => (string) $this->id,
+            ...$this->adresse->designation(),
             'contenu' => $this->contenu,
             'est_publique' => $this->est_publique,
-            'masquee' => $this->masque_le !== null, // règle 14 : l'auteur sait qu'elle n'est plus montrée
-            'page' => new AdresseResource($this->whenLoaded('adresse')),
+            // Règles 14 et 18 : masquée par un administrateur, ou page qui contient un texte banni appliqué.
+            'masquee' => $this->masque_le !== null || $this->adresse->texte_banni_id !== null,
+            'a_convertir' => $this->a_convertir,
+            'auteur' => ['pseudo' => $this->user->pseudo],
+            // user('sanctum') : la page se lit aussi sans compte, le membre n'est donc pas toujours connu.
+            'est_a_moi' => $this->user->is($request->user('sanctum')),
             'cree_le' => $this->created_at?->toIso8601String(),
-            'modifiee_le' => $this->updated_at?->toIso8601String(),
+            'maj_le' => $this->updated_at?->toIso8601String(),
         ];
     }
 }

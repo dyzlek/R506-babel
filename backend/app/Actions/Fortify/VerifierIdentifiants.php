@@ -9,9 +9,9 @@ use Illuminate\Support\Str;
 /**
  * M1 : le compte qui correspond à cet email et à ce mot de passe, ou null.
  *
- * Une seule vérification pour les deux portes d'entrée : la connexion par session (Fortify, front
- * Angular) et la création de jeton (POST /api/tokens, clients extérieurs). Chacune décide ensuite
- * quoi dire d'un compte suspendu.
+ * Une seule vérification pour les deux portes d'entrée : la connexion par jeton de l'API
+ * (POST /api/v1/app/auth/connexion) et la connexion par session des pages Blade (Fortify). Chacune
+ * décide ensuite quoi dire d'un compte suspendu.
  */
 final class VerifierIdentifiants
 {

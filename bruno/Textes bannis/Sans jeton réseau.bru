@@ -1,0 +1,28 @@
+meta {
+  name: Sans jeton réseau
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/textes-bannis
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("erreurs.0.code", function () {
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_INVALID_NETWORK_TOKEN");
+  });
+}
+
+docs {
+  Le jeton réseau reste dans le .env : il n'est jamais écrit dans cette collection.
+}

@@ -178,6 +178,16 @@ class User extends Authenticatable implements FilamentUser, HasName, PasskeyUser
             ->withPivot('valeur');
     }
 
+    /**
+     * Les mêmes votes, lus un par un avec leur date (mes votes, export M11) : pagesVotees() ne la charge pas.
+     *
+     * @return HasMany<Vote, $this>
+     */
+    public function votes(): HasMany
+    {
+        return $this->hasMany(Vote::class);
+    }
+
     /** @return HasMany<LienCourt, $this> */
     public function liensCourts(): HasMany
     {

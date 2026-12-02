@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/collections-publiques
+  url: {{baseUrl}}/api/v1/collections
   body: none
   auth: none
 }
@@ -15,7 +15,10 @@ headers {
 }
 
 tests {
-  test("200 sans jeton", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
+  });
+  test("lot", function () {
+    expect(res.getBody().lot).to.equal(1);
   });
 }

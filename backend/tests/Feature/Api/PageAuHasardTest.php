@@ -1,29 +1,28 @@
 <?php
 
 use App\Babel\Validateur;
-use Babel\Moteur\Moteur;
+use App\Models\Bibliotheque;
 
-// V9 : ouvrir une page au hasard. GET /api/hasard renvoie l'adresse tirée et son texte, comme GET /api/pages/{adresse}.
+// V9 : ouvrir une page au hasard. GET /api/v1/app/hasard donne une adresse ; l'application web lit ensuite
+// la page comme n'importe quelle autre.
 
-it('renvoie une page tirée au hasard, avec son adresse et ses 3 200 caractères', function () {
-    $reponse = $this->getJson('/api/hasard')
+it('tire l\'adresse d\'une de nos pages, sans son texte', function () {
+    $reponse = $this->getJson('/api/v1/app/hasard')
         ->assertOk()
-        ->assertExactJsonStructure(['data' => ['adresse', 'texte']]);
+        ->assertExactJsonStructure(['bibliotheque', 'adresse'])
+        ->assertJsonPath('bibliotheque', Bibliotheque::locale()->identifiant);
 
-    $adresse = $reponse->json('data.adresse');
-    expect(app(Validateur::class)->validerPage($adresse)->valide)->toBeTrue()
-        ->and($reponse->json('data.texte'))->toBe(app(Moteur::class)->lire($adresse));
+    expect(app(Validateur::class)->validerPage($reponse->json('adresse'))->valide)->toBeTrue();
+    $this->getJson('/api/v1/app/pages/'.$reponse->json('adresse'))->assertOk();
 });
 
 it('tire une autre page à chaque appel et interdit la mise en cache', function () {
-    $premiere = $this->getJson('/api/hasard');
+    $premiere = $this->getJson('/api/v1/app/hasard');
 
-    $premiere->assertHeader('Cache-Control', 'no-store, private');
-    expect($this->getJson('/api/hasard')->json('data.adresse'))->not->toBe($premiere->json('data.adresse'));
+    expect($premiere->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($this->getJson('/api/v1/app/hasard')->json('adresse'))->not->toBe($premiere->json('adresse'));
 });
 
-it('ne demande ni jeton ni session et porte le nom api.hasard', function () {
-    $this->getJson('/api/hasard')->assertOk();
-
-    expect(route('api.hasard', absolute: false))->toBe('/api/hasard');
+it('porte le nom de route api.app.hasard', function () {
+    expect(route('api.app.hasard', absolute: false))->toBe('/api/v1/app/hasard');
 });

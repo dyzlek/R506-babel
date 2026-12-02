@@ -1,11 +1,11 @@
 meta {
   name: Retirer
   type: http
-  seq: 4
+  seq: 6
 }
 
 delete {
-  url: {{baseUrl}}/api/marque-pages/{{marquePageId}}
+  url: {{baseUrl}}/api/v1/app/moi/marque-pages/{{marquePageId}}
   body: none
   auth: bearer
 }
@@ -19,7 +19,7 @@ headers {
 }
 
 tests {
-  test("204", function () {
+  test("statut 204", function () {
     expect(res.getStatus()).to.equal(204);
   });
 }

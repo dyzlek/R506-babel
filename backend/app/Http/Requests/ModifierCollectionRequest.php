@@ -2,14 +2,17 @@
 
 namespace App\Http\Requests;
 
+use App\Babel\Contrat;
+use App\Http\Requests\Concerns\ModifieAuMoinsUnChamp;
+use App\Rules\Texte;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * PATCH /api/collections/{id} (M4 renommer, M5 publique ou privée). Chaque champ est facultatif :
- * on n'envoie que ce qui change. Le droit (c'est bien la sienne) est vérifié par CollectionPolicy.
- */
+/** M4 renommer, M5 rendre publique ou privée : seuls les champs envoyés changent. */
 class ModifierCollectionRequest extends FormRequest
 {
+    use ModifieAuMoinsUnChamp;
+
+    /** Le droit (c'est bien la sienne) est vérifié par CollectionPolicy. */
     public function authorize(): bool
     {
         return true;
@@ -19,9 +22,9 @@ class ModifierCollectionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'nom' => ['sometimes', 'required', 'string', 'max:120'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
-            'est_publique' => ['sometimes', 'boolean'],
+            'nom' => ['filled', 'string', 'max:'.Contrat::NOM_COLLECTION_MAX],
+            'description' => ['nullable', new Texte(Contrat::DESCRIPTION_COLLECTION_MAX)],
+            'est_publique' => ['filled', 'boolean:strict'],
         ];
     }
 }

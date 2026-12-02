@@ -97,6 +97,18 @@ it('prend un autre pseudo si celui de GitHub est déjà pris', function () {
     expect(User::query()->where('github_id', '4242')->sole()->pseudo)->toStartWith('ada-');
 });
 
+it('raccourcit un pseudo GitHub (39 caractères au plus) aux 30 du contrat, même déjà pris', function () {
+    $long = str_repeat('a', 39);
+    User::factory()->create(['pseudo' => str_repeat('a', 30)]);
+    Socialite::fake('github', profilGithub(pseudo: $long));
+
+    $this->get('/auth/github/callback');
+
+    expect(User::query()->where('github_id', '4242')->sole()->pseudo)
+        ->toStartWith(str_repeat('a', 24).'-')
+        ->and(mb_strlen(User::query()->where('github_id', '4242')->sole()->pseudo))->toBeLessThanOrEqual(30);
+});
+
 it('refuse un retour dont le state ne correspond pas', function () {
     $faux = Mockery::mock(GithubProvider::class);
     $faux->shouldReceive('user')->andThrow(new InvalidStateException);

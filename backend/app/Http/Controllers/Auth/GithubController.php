@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Babel\Contrat;
 use App\Http\Controllers\Controller;
 use App\Models\Reglage;
 use App\Models\User;
@@ -92,12 +93,13 @@ class GithubController extends Controller
     }
 
     /**
-     * Le pseudo GitHub s'il est libre, sinon suivi d'un nombre (users.pseudo est unique, 50 caractères).
+     * Le pseudo GitHub s'il est libre, sinon suivi d'un nombre. Un pseudo GitHub va jusqu'à 39 caractères,
+     * le contrat s'arrête à 30 : on garde de la place pour le nombre (« - » et 5 chiffres).
      */
     private function pseudoLibre(string $souhaite): string
     {
-        $base = Str::limit($souhaite, 44, '');
-        $pseudo = $base;
+        $pseudo = Str::limit($souhaite, Contrat::PSEUDO_MAX, '');
+        $base = Str::limit($souhaite, Contrat::PSEUDO_MAX - 6, '');
 
         while (User::query()->where('pseudo', $pseudo)->exists()) {
             $pseudo = $base.'-'.random_int(1, 99999);
@@ -107,7 +109,7 @@ class GithubController extends Controller
     }
 
     /**
-     * Retour au front avec un code court ; le front affiche le message. Codes provisoires (contrat commun).
+     * Retour au front avec un code court ; le front affiche le message. Codes à nous : le contrat ne prévoit pas GitHub.
      */
     private function echec(string $code): RedirectResponse
     {

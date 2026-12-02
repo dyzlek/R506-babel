@@ -1,0 +1,35 @@
+meta {
+  name: Inscription refusée (email déjà pris)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/auth/inscription
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "pseudo": "nouveau",
+    "email": "test@example.com",
+    "mot_de_passe": "password"
+  }
+}
+
+tests {
+  test("statut 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+  test("erreurs.0.code", function () {
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_ALREADY_EXISTS");
+  });
+  test("erreurs.0.champ", function () {
+    expect(res.getBody().erreurs[0].champ).to.equal("email");
+  });
+}

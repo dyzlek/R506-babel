@@ -12,7 +12,8 @@ use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 /**
  * V19 : créer un compte avec un pseudo, un email (identifiant de connexion) et un mot de passe.
- * Fortify appelle cette action sur POST /register (formulaire Blade ou JSON envoyé par Angular).
+ * Fortify appelle cette action pour la page Blade /register. L'application web passe, elle, par
+ * POST /api/v1/app/auth/inscription (AuthController), avec les mêmes limites.
  */
 class CreateNewUser implements CreatesNewUsers
 {
@@ -27,7 +28,7 @@ class CreateNewUser implements CreatesNewUsers
     {
         // A8 : inscriptions fermées. Vérifié avant la validation : inutile de dire « pseudo déjà pris »
         // à quelqu'un qui ne peut de toute façon pas s'inscrire. 403 : la requête est bien formée,
-        // c'est le serveur qui refuse. Code provisoire, en attendant le contrat d'API commun.
+        // c'est le serveur qui refuse.
         if (! Reglage::inscriptionsOuvertes()) {
             throw new ErreurApi([[
                 'code' => 'ERR_REGISTRATION_CLOSED',

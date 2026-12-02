@@ -1,11 +1,11 @@
 meta {
   name: Lien inconnu
   type: http
-  seq: 4
+  seq: 6
 }
 
 get {
-  url: {{baseUrl}}/api/liens-courts/inconnu0
+  url: {{baseUrl}}/api/v1/app/liens-courts/zzzzzzzz
   body: none
   auth: none
 }
@@ -15,8 +15,13 @@ headers {
 }
 
 tests {
-  test("404 ERR_LINK_NOT_FOUND", function () {
+  test("statut 404", function () {
     expect(res.getStatus()).to.equal(404);
-    expect(res.getBody().erreurs[0].code).to.equal("ERR_LINK_NOT_FOUND");
+  });
+  test("erreurs.0.code", function () {
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_NOT_FOUND");
+  });
+  test("erreurs.0.champ", function () {
+    expect(res.getBody().erreurs[0].champ).to.equal("slug");
   });
 }

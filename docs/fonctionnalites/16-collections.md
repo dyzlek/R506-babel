@@ -2,27 +2,32 @@
 
 ## Ce qui est fait
 
-`apiResource('collections')` pour le membre connecté :
+Sous `/api/v1/app/moi/collections`, pour le membre connecté :
 
-- `index` (avec `withCount('pages')`), `store`, `show`, `update` (PATCH partiel : nom, description, `est_publique`), `destroy` ;
-- `POST /api/collections/{id}/pages` : ajoute une page **à la fin** (position max + 1, dans une transaction) ;
-- `PUT /api/collections/{id}/pages` : la **liste complète** dans le nouvel ordre remplace l'ancienne (positions 1..n, 500 pages au plus, liste vide permise).
+| Route | Rôle |
+|---|---|
+| `GET`, `POST`, `GET /{id}`, `PATCH /{id}`, `DELETE /{id}` | gérer ses collections ; privée par défaut |
+| `POST /{id}/pages` (`position` facultative) | ranger une page : à la fin, ou à une position, en décalant les suivantes |
+| `PUT /{id}/pages` | la **liste complète** dans le nouvel ordre remplace l'ancienne (500 pages au plus, liste vide permise) |
+| `DELETE /{id}/pages/{position}` | retirer une page ; les suivantes remontent d'un rang |
 
-Toutes les adresses passent F5 (`validerPage`) **avant** d'écrire. `CollectionResource` : `masquee`, `nombre_pages` (`whenCounted`), `pages` [{position, page}] (`whenLoaded`).
+Les trois routes des pages renvoient la collection entière. Nom ≤ 100, description ≤ 1 000.
+
+- **Toutes** les adresses passent F5 **avant** d'écrire. L'erreur dit laquelle : `pages[1].adresse`.
+- Chaque page dit si elle est `masquee` (elle contient un texte banni : le public ne la voit pas, son auteur si) et si elle est `a_convertir`.
+- **`Collection::ranger()`** fait toutes les modifications d'ordre : il lit la liste, la change, réécrit toutes les lignes numérotées de 1 à n, dans une transaction.
 
 ## Pourquoi
 
-- **Règle 8** : clé `(collection_id, position)`. Un texte découpé sur plusieurs pages se relit dans l'ordre, et la même page peut revenir deux fois.
-- **Réordonner = renvoyer toute la liste** (PUT) : plus simple et plus sûr qu'un « déplacer la page 3 avant la page 1 » qui demanderait de décaler les autres positions une par une.
-- **Tout vérifier avant d'écrire** : une seule adresse fausse, et rien ne change.
-- **Transaction** sur l'ajout : deux ajouts simultanés ne prennent pas la même position.
-- **`CollectionPolicy`** : seul l'auteur gère sa collection, même publique, sans exception pour l'admin. L'admin modère par la file des signalements (masquer), il ne modifie pas.
+- **Règle 8** : la clé est `(collection_id, position)`. Un texte découpé sur plusieurs pages se relit dans l'ordre, et une même page peut revenir deux fois.
+- **Une seule méthode pour tout réordonner** : décaler les positions une par une heurterait la clé unique en cours de route (deux pages à la position 3). Réécrire la liste entière évite ce problème, et 500 lignes au plus, c'est peu.
+- **Une position impossible est refusée** (422) au lieu d'être corrigée : l'application web s'est trompée, il vaut mieux qu'elle le sache.
+- **Transaction** : deux ajouts simultanés ne prennent pas la même position.
+- **Ranger modifie la collection** (`touch()`) : elle remonte en tête des listes, triées par date de modification.
+- **Réordonner garde `a_convertir`** : une page importée le reste si on la déplace.
+- **404 sur celle d'un autre, même publique**, et même pour l'admin : ici, on gère **ses** collections. L'admin modère par la file des signalements (masquer), il ne modifie pas. Les collections des autres se lisent en public ([23](23-collections-publiques-votes-populaires.md)).
 - **`whenLoaded` / `whenCounted`** : la Resource ne lance jamais de requête cachée. C'est au contrôleur de charger.
-
-## Suite
-
-La lecture publique des collections (V13, B3) est dans [23](23-collections-publiques-votes-populaires.md).
 
 ## Tests
 
-`tests/Feature/Api/CollectionsTest.php` (18 tests, dont le N+1). Bruno : dossier `Collections`.
+`tests/Feature/Api/CollectionsTest.php`, dont le N+1. Bruno : dossier `Collections`.

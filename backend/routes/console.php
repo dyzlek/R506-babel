@@ -14,5 +14,5 @@ Artisan::command('inspire', function () {
 // En production : une tâche cron « php artisan schedule:run » chaque minute (doc Laravel, Task Scheduling).
 Schedule::job(new ReverifierPublications)->daily();
 
-// Liens courts de visiteurs expirés : on les efface chaque nuit (règle 11, ils ne mènent plus nulle part).
+// Liens courts de visiteurs expirés depuis 30 jours : effacés chaque nuit (règle 11).
 Schedule::command('liens-courts:nettoyer')->daily();

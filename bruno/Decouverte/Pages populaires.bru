@@ -1,13 +1,17 @@
 meta {
   name: Pages populaires
   type: http
-  seq: 3
+  seq: 6
 }
 
 get {
-  url: {{baseUrl}}/api/pages-populaires
+  url: {{baseUrl}}/api/v1/pages-populaires?taille=10
   body: none
   auth: none
+}
+
+params:query {
+  taille: 10
 }
 
 headers {
@@ -15,7 +19,7 @@ headers {
 }
 
 tests {
-  test("200 sans jeton", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
   });
 }

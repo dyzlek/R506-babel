@@ -1,0 +1,25 @@
+meta {
+  name: Mes votes
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/moi/votes
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

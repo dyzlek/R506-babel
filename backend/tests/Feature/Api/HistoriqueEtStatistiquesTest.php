@@ -21,44 +21,72 @@ beforeEach(function () {
 });
 
 describe('M8 : historique des recherches', function () {
-    test('la recherche d\'un membre est gardée, normalisée, sans l\'adresse', function () {
+    test('la recherche d\'un membre est gardée, normalisée, sans l\'adresse', function (string $mode, string $texte, string $garde) {
         $this->actingAs($this->membre, 'sanctum')
-            ->postJson('/api/recherche', ['texte' => 'La Bibliothèque', 'mode' => 'exact'])
+            ->postJson('/api/v1/app/recherches', ['texte' => $texte, 'mode' => $mode])
             ->assertOk();
 
         $this->actingAs($this->membre, 'sanctum')
-            ->getJson('/api/recherches')
+            ->getJson('/api/v1/app/moi/recherches')
             ->assertOk()
-            ->assertJsonPath('data.0.texte', 'la bibliotheque')
-            ->assertJsonPath('data.0.mode', 'exact')
-            ->assertJsonPath('data.0.portee', 'locale')
-            ->assertJsonMissingPath('data.0.adresse');
-    });
+            ->assertJsonPath('elements.0.texte', $garde)
+            ->assertJsonPath('elements.0.mode', $mode)
+            ->assertJsonPath('elements.0.portee', 'locale')
+            ->assertJsonMissingPath('elements.0.adresse');
+    })->with([
+        'exact' => ['exact', 'La Bibliothèque', 'la bibliotheque'],
+        'bruit' => ['bruit', 'La Bibliothèque', 'la bibliotheque'],
+        'page' => ['page', str_repeat('a', 3200), str_repeat('a', 3200)],
+    ]);
 
     test('celle d\'un visiteur ne laisse qu\'un compteur', function () {
-        $this->postJson('/api/recherche', ['texte' => 'babel', 'mode' => 'exact'])->assertOk();
+        $this->postJson('/api/v1/app/recherches', ['texte' => 'babel', 'mode' => 'exact'])->assertOk();
 
         expect(Recherche::query()->count())->toBe(0)
             ->and(ActiviteJour::query()->find(now()->toDateString())?->recherches)->toBe(1);
     });
 
-    test('je n\'efface que mes recherches', function () {
+    test('celle d\'un pair ne laisse rien du tout, même avec un jeton de membre', function () {
+        $this->actingAs($this->membre, 'sanctum')
+            ->postJson('/api/v1/recherches', ['texte' => 'babel', 'mode' => 'exact'])->assertOk();
+
+        expect(Recherche::query()->count())->toBe(0)
+            ->and(ActiviteJour::query()->count())->toBe(0);
+    });
+
+    test('je n\'efface que mes recherches, une par une', function () {
         $mienne = Recherche::factory()->for($this->membre)->create();
         $autre = Recherche::factory()->create();
+        $effacer = fn (string|int $id) => $this->actingAs($this->membre, 'sanctum')
+            ->deleteJson("/api/v1/app/moi/recherches/{$id}");
 
-        $this->actingAs($this->membre, 'sanctum')->deleteJson("/api/recherches/{$autre->id}")->assertNotFound();
-        $this->actingAs($this->membre, 'sanctum')->deleteJson("/api/recherches/{$mienne->id}")->assertNoContent();
+        $effacer($autre->id)->assertNotFound()->assertJsonPath('erreurs.0.champ', 'id');
+        $effacer('abc')->assertNotFound();
+        $effacer($mienne->id)->assertNoContent();
+
+        expect(Recherche::query()->pluck('id')->all())->toBe([$autre->id]);
+    });
+
+    test('vider mon historique ne touche pas à celui des autres', function () {
+        Recherche::factory()->count(2)->for($this->membre)->create();
+        $autre = Recherche::factory()->create();
+
+        foreach (range(1, 2) as $i) { // la deuxième fois, il est déjà vide : 204 aussi
+            $this->actingAs($this->membre, 'sanctum')->deleteJson('/api/v1/app/moi/recherches')->assertNoContent();
+        }
+
+        expect(Recherche::query()->pluck('id')->all())->toBe([$autre->id]);
     });
 });
 
 describe('A11 : statistiques', function () {
-    test('lire une page ajoute 1 au compteur du jour, sans autre ligne', function () {
-        $this->getJson('/api/pages/0-w1-s1-v1:1')->assertOk();
-        $this->getJson('/api/pages/0-w1-s1-v1:2')->assertOk();
-        $this->getJson('/api/hasard')->assertOk();
+    test('lire une page ajoute 1 au compteur du jour, par une porte ou l\'autre ; tirer au hasard, non', function () {
+        $this->getJson('/api/v1/pages/0-w1-s1-v1:1')->assertOk();
+        $this->getJson('/api/v1/app/pages/0-w1-s1-v1:2')->assertOk();
+        $this->getJson('/api/v1/app/hasard')->assertOk();
 
         expect(ActiviteJour::query()->count())->toBe(1)
-            ->and(ActiviteJour::query()->find(now()->toDateString())?->pages_lues)->toBe(3);
+            ->and(ActiviteJour::query()->find(now()->toDateString())?->pages_lues)->toBe(2);
     });
 
     test('les chiffres du tableau de bord', function () {
@@ -79,32 +107,59 @@ describe('A11 : statistiques', function () {
     });
 });
 
+/** Use les 60 requêtes d'une minute, le minimum que le contrat promet. */
+function epuiserLeQuota(array $entetes = []): void
+{
+    foreach (range(1, 60) as $i) {
+        test()->getJson('/api/v1/identite', $entetes)->assertOk();
+    }
+}
+
 describe('A10 : limite de débit', function () {
-    test('le quota se lit dans les réglages, puis 429 au format commun', function () {
+    test('le quota se règle, mais jamais en dessous des 60 requêtes par minute du contrat', function () {
         Reglage::ecrire(Reglage::QUOTA_API, '3');
 
-        foreach (range(1, 3) as $i) {
-            $this->getJson('/api/identite')->assertOk();
-        }
-        $this->getJson('/api/hasard')
+        epuiserLeQuota();
+        $this->getJson('/api/v1/collections') // toutes les routes de la porte réseau partagent ce compteur
             ->assertTooManyRequests()
             ->assertHeader('Retry-After')
             ->assertJsonPath('erreurs.0.code', 'ERR_TOO_MANY_REQUESTS');
     });
 
-    test('un membre a son propre compteur, distinct de celui de son adresse IP', function () {
-        Reglage::ecrire(Reglage::QUOTA_API, '1');
+    test('la porte application a son propre compteur, et un membre a le sien', function () {
+        Reglage::ecrire(Reglage::QUOTA_API, '60');
 
-        $this->getJson('/api/identite')->assertOk();
-        $this->getJson('/api/identite')->assertTooManyRequests();
-        $this->actingAs($this->membre, 'sanctum')->getJson('/api/identite')->assertOk();
+        epuiserLeQuota();
+        $this->getJson('/api/v1/identite')->assertTooManyRequests();
+
+        $this->getJson('/api/v1/app/hasard')->assertOk();
+        $this->actingAs($this->membre, 'sanctum')->getJson('/api/v1/identite')->assertOk();
     });
 
-    test('les routes des membres ne sont pas sous le quota public', function () {
-        Reglage::ecrire(Reglage::QUOTA_API, '1');
+    test('derrière notre tunnel (ngrok), chaque pair est compté avec sa vraie adresse IP', function () {
+        Reglage::ecrire(Reglage::QUOTA_API, '60');
 
-        foreach (range(1, 3) as $i) {
-            $this->actingAs($this->membre, 'sanctum')->getJson('/api/marque-pages')->assertOk();
+        // La requête arrive de 127.0.0.1 (le tunnel), l'adresse du pair est dans X-Forwarded-For.
+        epuiserLeQuota(['X-Forwarded-For' => '203.0.113.1']);
+
+        $this->getJson('/api/v1/identite', ['X-Forwarded-For' => '203.0.113.1'])->assertTooManyRequests();
+        $this->getJson('/api/v1/identite', ['X-Forwarded-For' => '203.0.113.2'])->assertOk();
+    });
+
+    test('sans tunnel, X-Forwarded-For est ignoré : l\'inventer ne contourne pas la limite', function () {
+        Reglage::ecrire(Reglage::QUOTA_API, '60');
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.7']);
+
+        epuiserLeQuota(['X-Forwarded-For' => '203.0.113.1']);
+
+        $this->getJson('/api/v1/identite', ['X-Forwarded-For' => '203.0.113.2'])->assertTooManyRequests();
+    });
+
+    test('les routes des membres (/app/moi) ne sont pas sous ce quota', function () {
+        Reglage::ecrire(Reglage::QUOTA_API, '60');
+
+        foreach (range(1, 61) as $i) {
+            $this->actingAs($this->membre, 'sanctum')->getJson('/api/v1/app/moi/marque-pages')->assertOk();
         }
     });
 });

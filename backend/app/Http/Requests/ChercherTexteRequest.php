@@ -3,58 +3,48 @@
 namespace App\Http\Requests;
 
 use App\Exceptions\ErreurApi;
-use Illuminate\Contracts\Validation\Validator;
+use Babel\Moteur\Moteur;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
- * Entrée de la recherche : { "texte": "...", "mode": "exact" | "bruit" }.
+ * Une recherche (V4, V5, B2) : { "texte": "…", "mode": "exact" | "bruit" | "page" }.
  *
- * Ne vérifie que la présence et le type. Le reste (vide après conversion, trop long) se décide après
- * la normalisation : c'est le moteur qui répond ERR_EMPTY_QUERY ou ERR_TEXT_TOO_LONG.
+ * Ici, le contrat veut UNE seule erreur, dans cet ordre : mode, texte vide, longueur. On vérifie donc le mode
+ * d'abord ; les deux autres se décident après la normalisation, et c'est le moteur qui les signale.
  */
 class ChercherTexteRequest extends FormRequest
 {
-    /**
-     * Le moteur connaît aussi « page », mais il sert à l'import d'un compte (M12) : l'interface et le réseau
-     * ne proposent que ces deux modes (V5).
-     */
-    public const MODES = ['exact', 'bruit'];
-
-    /** Route publique : tout le monde peut chercher. Sans « true », Laravel répondrait 403. */
+    /** Tout le monde peut chercher. Sans « true », Laravel répondrait 403. */
     public function authorize(): bool
     {
         return true;
     }
 
-    /** @return array<string, mixed> */
+    /** Absent, d'un autre type ou mal écrit (« Exact ») : même code. Le moteur fait aussi attention à la casse. */
+    protected function prepareForValidation(): void
+    {
+        if (! in_array($this->input('mode'), Moteur::MODES, true)) {
+            throw ErreurApi::une('ERR_UNKNOWN_MODE', 'mode', 'Le mode doit être exact, bruit ou page.');
+        }
+    }
+
+    /** @return array<string, list<string>> */
     public function rules(): array
     {
         return [
-            // TrimStrings et ConvertEmptyStringsToNull (middlewares globaux) passent avant : "" devient null.
-            'texte' => ['required', 'string'],
-            'mode' => ['required', Rule::in(self::MODES)],
+            // Pas « required » : il refuserait un texte fait d'espaces, or une page de 3 200 espaces existe et
+            // se cherche en mode page. Un texte absent ou null vaut un texte vide : ERR_EMPTY_QUERY.
+            'texte' => ['nullable', 'string'],
         ];
     }
 
-    /**
-     * Par défaut Laravel répond { message, errors } : on répond plutôt au format commun, avec les codes
-     * du cahier des charges. Messages fixes : ils ne recopient jamais ce que le client a envoyé.
-     */
-    protected function failedValidation(Validator $validator): never
+    public function texte(): string
     {
-        $codes = [
-            'texte' => ['ERR_EMPTY_QUERY', 'Le texte à chercher est vide.'],
-            'mode' => ['ERR_UNKNOWN_MODE', 'Le mode doit être « exact » ou « bruit ».'],
-        ];
+        return $this->validated('texte') ?? '';
+    }
 
-        $erreurs = [];
-        foreach ($codes as $champ => [$code, $message]) {
-            if ($validator->errors()->has($champ)) {
-                $erreurs[] = ['code' => $code, 'champ' => $champ, 'message' => $message];
-            }
-        }
-
-        throw new ErreurApi($erreurs);
+    public function mode(): string
+    {
+        return (string) $this->input('mode');
     }
 }

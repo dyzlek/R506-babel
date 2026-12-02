@@ -1,0 +1,38 @@
+meta {
+  name: Insérer une page au début
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/moi/collections/{{collectionId}}/pages
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "adresse": "0-w1-s1-v1:2",
+    "position": 1
+  }
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("pages.0.adresse", function () {
+    expect(res.getBody().pages[0].adresse).to.equal("0-w1-s1-v1:2");
+  });
+  test("pages.1.position", function () {
+    expect(res.getBody().pages[1].position).to.equal(2);
+  });
+}

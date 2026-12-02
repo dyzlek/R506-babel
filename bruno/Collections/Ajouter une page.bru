@@ -1,11 +1,11 @@
 meta {
   name: Ajouter une page
   type: http
-  seq: 2
+  seq: 3
 }
 
 post {
-  url: {{baseUrl}}/api/collections/{{collectionId}}/pages
+  url: {{baseUrl}}/api/v1/app/moi/collections/{{collectionId}}/pages
   body: json
   auth: bearer
 }
@@ -25,9 +25,10 @@ body:json {
 }
 
 tests {
-  test("200, la page arrive à la fin", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    const pages = res.getBody().data.pages;
-    expect(pages[pages.length - 1].page.adresse).to.equal("0-w1-s1-v1:1");
+  });
+  test("pages.0.adresse", function () {
+    expect(res.getBody().pages[0].adresse).to.equal("0-w1-s1-v1:1");
   });
 }

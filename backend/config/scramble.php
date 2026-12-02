@@ -19,7 +19,7 @@ return [
      * Multiple includes or wildcards → server defaults to / and paths stay full (/api/users).
      * Override with `servers`, or use Scramble::registerApi() for separate bases.
      */
-    'api_path' => 'api',
+    'api_path' => 'api/v1', // les chemins s'écrivent comme dans le contrat commun : /identite, /app/moi…
 
     /*
      * Your API domain. By default, app domain is used. This is also a part of the default API routes
@@ -57,11 +57,11 @@ return [
         /*
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
-        'description' => 'API de la bibliothèque Babel 3 (BUT MMI Béziers). Chemins et champs provisoires : ils seront alignés sur le contrat commun du réseau. Erreurs au format {"erreurs": [{code, champ, message}]}.',
+        'description' => 'API d\'une bibliothèque de Babel (BUT MMI Béziers), produite à partir de notre code. C\'est le contrat commun qui fait foi (docs/contrat/openapi.yaml) : les tests y comparent chaque réponse. Erreurs au format {"erreurs": [{code, champ, message}]}.',
     ],
 
     'ui' => [
-        'title' => 'Bibliothèque de Babel · Babel 3',
+        'title' => 'Bibliothèque de Babel',
     ],
 
     /*

@@ -273,6 +273,29 @@ test('le rôle ne s\'affecte pas par un formulaire (hors de #[Fillable])', funct
         ->and(User::factory()->admin()->create()->isAdmin())->toBeTrue();
 });
 
+test('contrat : une recherche garde aussi le mode page, mais les autres valeurs restent refusées', function (array $valeurs, bool $acceptee) {
+    $ajouter = fn () => DB::table('recherches')->insert([
+        'user_id' => User::factory()->create()->id, 'texte' => 'a', 'mode' => 'exact', 'portee' => 'locale', ...$valeurs,
+    ]);
+
+    // Écrit sans passer par le modèle : c'est la contrainte CHECK de la base qu'on teste. SQLite reconstruit
+    // la table quand on change une colonne, et pourrait oublier ces contraintes.
+    $acceptee
+        ? expect($ajouter())->toBeTrue()
+        : expect($ajouter)->toThrow(QueryException::class, 'CHECK');
+})->with([
+    'mode page' => [['mode' => 'page'], true],
+    'portée réseau' => [['portee' => 'reseau'], true],
+    'mode inconnu' => [['mode' => 'flou'], false],
+    'portée inconnue' => [['portee' => 'ailleurs'], false],
+]);
+
+test('contrat : un contenu créé ici n\'est jamais à convertir', function () {
+    Annotation::factory()->create();
+
+    expect(Annotation::query()->sole()->a_convertir)->toBeFalse();
+});
+
 test('le pseudo est unique', function () {
     User::factory()->create(['pseudo' => 'babel']);
     User::factory()->create(['pseudo' => 'babel']);

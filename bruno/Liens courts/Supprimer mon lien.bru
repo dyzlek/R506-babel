@@ -1,11 +1,11 @@
 meta {
-  name: Supprimer
+  name: Supprimer mon lien
   type: http
-  seq: 6
+  seq: 8
 }
 
 delete {
-  url: {{baseUrl}}/api/collections/{{collectionId}}
+  url: {{baseUrl}}/api/v1/app/moi/liens-courts/{{monSlug}}
   body: none
   auth: bearer
 }
@@ -19,7 +19,7 @@ headers {
 }
 
 tests {
-  test("204", function () {
+  test("statut 204", function () {
     expect(res.getStatus()).to.equal(204);
   });
 }

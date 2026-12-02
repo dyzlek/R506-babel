@@ -25,11 +25,14 @@ class ExigerJetonReseau
         // caractères du début sont justes, et on pourrait deviner le jeton petit à petit.
         // Jeton non configuré chez nous : personne n'entre (on ne compare jamais à une chaîne vide).
         if (! is_string($attendu) || $attendu === '' || ! is_string($recu) || ! hash_equals($attendu, $recu)) {
-            throw new ErreurApi([[
-                'code' => 'ERR_INVALID_NETWORK_TOKEN',
-                'champ' => null,
-                'message' => 'Cette route est réservée aux bibliothèques du réseau.',
-            ]]);
+            // Absent, mal formé ou faux : la même réponse, sans dire lequel. WWW-Authenticate dit au client
+            // quel type de preuve est attendu (le contrat l'exige sur ce 401).
+            throw ErreurApi::une(
+                'ERR_INVALID_NETWORK_TOKEN',
+                null,
+                'Cette route est réservée aux bibliothèques du réseau.',
+                ['WWW-Authenticate' => 'Bearer'],
+            );
         }
 
         return $next($request);

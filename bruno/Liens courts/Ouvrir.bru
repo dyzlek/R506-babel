@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/liens-courts/{{slug}}
+  url: {{baseUrl}}/api/v1/app/liens-courts/{{slug}}
   body: none
   auth: none
 }
@@ -15,10 +15,14 @@ headers {
 }
 
 tests {
-  test("200 : la page à ouvrir et le passage à surligner, une visite de plus", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().data.ouvrir).to.equal("0-w1-s1-v1:1");
-    expect(res.getBody().data.passage).to.equal("la bibliotheque");
-    expect(res.getBody().data.visites).to.be.above(0);
   });
+  test("cible.adresse_a_ouvrir", function () {
+    expect(res.getBody().cible.adresse_a_ouvrir).to.equal("0-w1-s1-v1:1");
+  });
+}
+
+docs {
+  Chaque ouverture compte une visite.
 }

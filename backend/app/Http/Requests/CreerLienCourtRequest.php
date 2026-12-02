@@ -2,15 +2,17 @@
 
 namespace App\Http\Requests;
 
+use App\Babel\Contrat;
+use App\Rules\DateHeure;
+use App\Rules\Texte;
+use Babel\Moteur\Moteur;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * POST /api/liens-courts (V11). La forme seulement : l'adresse passe ensuite par F5 dans le contrôleur.
- *
- * Règle 11, côté requête : exactement une cible (adresse OU collection), et un passage seulement avec
- * une adresse. La base et le modèle LienCourt tiennent la même règle (contraintes CHECK) : ici, on le dit
- * au client avec un message sur le bon champ.
+ * V11 : une cible (une page, un livre ou une collection), un passage et une date d'expiration facultatifs.
+ * La forme seulement : la cible, le passage et la durée sont vérifiés dans le contrôleur. La base et le
+ * modèle LienCourt tiennent aussi la règle 11 (une seule cible, un passage seulement avec une adresse).
  */
 class CreerLienCourtRequest extends FormRequest
 {
@@ -24,12 +26,15 @@ class CreerLienCourtRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'adresse' => ['required_without:collection', 'prohibits:collection', 'string'],
-            'bibliotheque' => ['nullable', 'string', Rule::exists('bibliotheques', 'identifiant')],
-            'collection' => ['required_without:adresse', 'integer'],
-            // Le passage est le texte d'une recherche ou un extrait de la page : seulement les 29 symboles
-            // d'une page, au plus une page entière. Le front le retrouve dans la page avec localiser (F4).
-            'passage' => ['nullable', 'prohibits:collection', 'string', 'max:3200', 'regex:/\A[a-z ,.]+\z/'],
+            'cible' => ['required', 'array'],
+            'cible.type' => ['required', 'string', Rule::in(['adresse', 'collection'])],
+            // exclude_unless : pour une collection, « adresse » ne sert pas, on ne la regarde pas (et l'inverse).
+            'cible.adresse' => ['exclude_unless:cible.type,adresse', 'present', 'string'],
+            'cible.bibliotheque' => ['exclude_unless:cible.type,adresse', 'nullable', 'string', 'regex:'.Contrat::IDENTIFIANT],
+            'cible.id' => ['exclude_unless:cible.type,collection', 'required', 'string'],
+            // Vide, il n'y aurait rien à surligner. Plus long qu'une page, il ne peut pas y figurer.
+            'passage' => ['nullable', new Texte(max: Moteur::LONGUEUR_PAGE, min: 1), 'regex:/\A[a-z ,.]+\z/'],
+            'expire_le' => ['nullable', new DateHeure],
         ];
     }
 
@@ -37,9 +42,6 @@ class CreerLienCourtRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'adresse.required_without' => 'Un lien court vise une adresse ou une collection.',
-            'adresse.prohibits' => 'Un lien court vise une seule cible : une adresse ou une collection, pas les deux.',
-            'passage.prohibits' => 'Un passage ne va qu\'avec une page, pas avec une collection.',
             'passage.regex' => 'Le passage ne contient que des lettres minuscules sans accent, des espaces, des virgules et des points.',
         ];
     }

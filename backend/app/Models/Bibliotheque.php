@@ -6,7 +6,9 @@ use App\Enums\EtatBibliotheque;
 use App\Exceptions\RegleNonRespectee;
 use Database\Factories\BibliothequeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * d'ailleurs se manipulent de la même façon (M13).
  */
 #[Table(timestamps: false)]
-#[Fillable(['identifiant', 'nom', 'description', 'url_actuelle', 'etat', 'echecs_consecutifs', 'dernier_contact_le', 'vue_annuaire_le', 'empreinte_cle', 'cle_changee_le'])]
+#[Fillable(['identifiant', 'nom', 'description', 'url_actuelle', 'etat', 'echecs_consecutifs', 'dernier_contact_le', 'vue_annuaire_le', 'empreinte_cle', 'cle_changee_le', 'application_web'])]
 class Bibliotheque extends Model
 {
     /** @use HasFactory<BibliothequeFactory> */
@@ -76,6 +78,19 @@ class Bibliotheque extends Model
         $locale->save();
 
         return $locale;
+    }
+
+    /**
+     * Les bibliothèques du réseau : la nôtre, et celles vues dans l'annuaire. Un compte importé (M12) peut
+     * citer une bibliothèque que l'annuaire ne connaît pas : on garde son identifiant pour l'adresse, mais on
+     * ne la propose pas et on ne l'interroge jamais.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function connues(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->where('est_locale', true)->orWhereNotNull('vue_annuaire_le'));
     }
 
     /** @return HasMany<Adresse, $this> */

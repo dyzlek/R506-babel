@@ -3,47 +3,16 @@
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Laravel\Sanctum\Http\Middleware\AuthenticateSession;
-use Laravel\Sanctum\Sanctum;
-
-// env() renvoie true, false ou null pour « SANCTUM_STATEFUL_DOMAINS=true », « =false » ou « =null » :
-// seule une liste écrite (chaîne) a un sens ici, sinon on garde la liste par défaut de Sanctum.
-$domainesStateful = env('SANCTUM_STATEFUL_DOMAINS');
-if (! is_string($domainesStateful)) {
-    $domainesStateful = sprintf(
-        '%s%s',
-        'localhost,localhost:3000,localhost:4200,127.0.0.1,127.0.0.1:8000,::1', // 4200 : ng serve
-        Sanctum::currentApplicationUrlWithPort(),
-    );
-}
 
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Stateful Domains
-    |--------------------------------------------------------------------------
-    |
-    | Requests from the following domains / hosts will receive stateful API
-    | authentication cookies. Typically, these should include your local
-    | and production domains which access your API via a frontend SPA.
-    |
-    */
+    // Le contrat impose le jeton (« Authorization: Bearer … ») : aucun site ne reçoit de cookie de session
+    // pour l'API (statefulApi() n'est pas appelé dans bootstrap/app.php).
+    'stateful' => [],
 
-    'stateful' => explode(',', $domainesStateful),
-
-    /*
-    |--------------------------------------------------------------------------
-    | Sanctum Guards
-    |--------------------------------------------------------------------------
-    |
-    | This array contains the authentication guards that will be checked when
-    | Sanctum is trying to authenticate a request. If none of these guards
-    | are able to authenticate the request, Sanctum will use the bearer
-    | token that's present on an incoming request for authentication.
-    |
-    */
-
-    'guard' => ['web'],
+    // Sans cette ligne, auth:sanctum accepterait aussi une session ouverte (garde « web »), par exemple celle
+    // du back-office. Liste vide : seul le jeton identifie un membre sur l'API.
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------

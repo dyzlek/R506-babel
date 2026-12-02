@@ -2,7 +2,7 @@
 
 Chaque fiche explique **ce qui est fait**, **comment** (les fichiers), **pourquoi** (les choix à défendre à l'oral), comment c'est **testé** et ce qui **reste à faire**. La référence reste [`docs/cahier-des-charges.md`](../cahier-des-charges.md) ; le passage du MLD aux tables est dans [`docs/correspondance-mld.md`](../correspondance-mld.md).
 
-Les chemins d'API sont **provisoires** tant que le contrat d'API commun n'est pas publié (voir [27](27-contrat-api-commun.md)).
+Le contrat d'API commun (v1.1.0, [`docs/contrat/openapi.yaml`](../contrat/openapi.yaml)) fait foi pour les chemins et les champs. **46 de ses 55 routes sont écrites et alignées** ; les 9 autres, et la façon dont les tests vérifient le contrat, sont dans la fiche [27](27-contrat-api-commun.md). Annuaire, testeur et évaluation : [`docs/contrat/annuaire-et-testeur.md`](../contrat/annuaire-et-testeur.md).
 
 ## Socle serveur (milestone 1)
 
@@ -39,7 +39,7 @@ Les chemins d'API sont **provisoires** tant que le contrat d'API commun n'est pa
 | 24 | [Historique des recherches](24-historique-des-recherches.md) | #28 | M8 |
 | 25 | [Export et import du compte](25-export-import.md) | #29 | M11, M12 |
 | 26 | [Statistiques par jour](26-statistiques.md) | #30 | A11 |
-| 27 | [Le contrat d'API commun (en attente)](27-contrat-api-commun.md) | #5 | — |
+| 27 | [Le contrat d'API commun : ce qui est fait, ce qui reste](27-contrat-api-commun.md) | #5 | — |
 
 ## Réseau et évaluation (milestones 3 et 4), ce qui ne dépend que de nous
 
@@ -57,7 +57,7 @@ Dans `backend/` :
 ```bash
 composer test                 # Pint + PHPStan + Pest, la même chaîne que la CI
 php artisan route:list --path=api
-php artisan migrate:fresh --seed   # comptes admin@example.com et test@example.com, mot de passe « password »
+php artisan migrate:fresh --seed   # EFFACE la base, puis crée les données de démo : comptes admin@example.com et test@example.com, mot de passe « password »
 php artisan serve             # puis http://localhost:8000/admin pour le back-office
 ```
 

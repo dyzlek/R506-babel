@@ -3,41 +3,35 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListeRequest;
 use App\Http\Resources\PagePopulaireResource;
 use App\Models\Adresse;
-use App\Models\Bibliotheque;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\JsonResponse;
 
 /**
- * V13 · B4 : nos pages les plus populaires, publiques. Règle 10 : calculées à chaque fois à partir des
- * votes et du nombre de marque-pages, jamais stockées. Un total anonyme : on ne dit ni qui a voté, ni qui
- * garde la page.
+ * V13 · B4 : les pages les plus populaires chez nous, c'est-à-dire chez nos membres. Le plus souvent ce sont
+ * nos pages, parfois celles d'une autre bibliothèque (M13) : chacune est donnée avec sa bibliothèque.
  *
- * Score = somme des votes (+1 / −1) + nombre de marque-pages (choix du groupe : un marque-page vaut un
- * vote pour). Seulement des pages de chez nous : celles d'une autre bibliothèque sont à elle (V21, #36).
- * Une page marquée d'un texte banni appliqué n'est pas montrée (règle 18).
+ * Le score est calculé à chaque fois (Adresse::score), jamais stocké. Une page qui contient un texte banni
+ * appliqué n'est pas montrée (règle 18).
  */
 class PagesPopulairesController extends Controller
 {
-    public const NOMBRE = 20;
-
-    public function __invoke(): AnonymousResourceCollection
+    public function __invoke(ListeRequest $request): JsonResponse
     {
-        // Deux sous-requêtes (withSum, withCount) dans UNE requête SQL, quel que soit le nombre de pages.
+        // Deux sous-requêtes (avecScore) dans UNE requête SQL, quel que soit le nombre de pages.
         $pages = Adresse::query()
-            ->where('bibliotheque_id', Bibliotheque::locale()->id)
             ->whereNotNull('page')
             ->whereNull('texte_banni_id')
             ->where(fn (Builder $q) => $q->has('votes')->orHas('marquePages'))
-            ->withSum('votes', 'valeur')
-            ->withCount('marquePages')
+            ->avecScore()
             ->with('bibliotheque')
             ->orderByRaw('coalesce(votes_sum_valeur, 0) + marque_pages_count desc')
             ->orderBy('id')
-            ->limit(self::NOMBRE)
+            ->limit($request->taille())
             ->get();
 
-        return PagePopulaireResource::collection($pages);
+        return response()->json(['elements' => PagePopulaireResource::collection($pages)]);
     }
 }

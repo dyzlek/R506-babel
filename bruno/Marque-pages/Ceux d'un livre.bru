@@ -1,0 +1,29 @@
+meta {
+  name: Ceux d'un livre
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/app/moi/marque-pages?livre=7-w1-s1-v1
+  body: none
+  auth: bearer
+}
+
+params:query {
+  livre: 7-w1-s1-v1
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

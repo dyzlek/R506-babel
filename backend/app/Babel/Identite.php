@@ -8,7 +8,8 @@ final readonly class Identite
     public function __construct(
         public string $identifiant,
         public string $nom,
-        public ?string $description,
+        public string $description,
         public string $empreinte,
+        public ?string $applicationWeb,
     ) {}
 }

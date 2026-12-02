@@ -1,0 +1,34 @@
+meta {
+  name: Import refusé
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/moi/import
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "format": "autre"
+  }
+}
+
+tests {
+  test("statut 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+  test("erreurs.0.code", function () {
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_INVALID_IMPORT");
+  });
+}

@@ -7,7 +7,6 @@ use App\Models\Collection;
 use App\Models\LienCourt;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * Par défaut : un lien créé par un visiteur vers une page, qui expire (règle 11).
@@ -19,7 +18,7 @@ class LienCourtFactory extends Factory
     public function definition(): array
     {
         return [
-            'slug' => Str::random(8),
+            'slug' => LienCourt::nouveauSlug(),
             'user_id' => null,
             'adresse_id' => Adresse::factory(),
             'collection_id' => null,

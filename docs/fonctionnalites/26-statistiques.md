@@ -4,8 +4,8 @@
 
 **Les compteurs** : `ActiviteJour::compter('pages_lues' | 'recherches')`, appelé par :
 
-- `GET /api/pages/{adresse}` et `GET /api/hasard` → `pages_lues` ;
-- `POST /api/recherche` → `recherches` (membres et visiteurs).
+- lire une page, par une porte ou l'autre (`GET /api/v1/pages/{adresse}`, `GET /api/v1/app/pages/{adresse}`) → `pages_lues`. Tirer une page au hasard ne compte pas : c'est la lecture qui suit qui compte ;
+- `POST /api/v1/app/recherches` → `recherches` (membres et visiteurs). Les recherches des pairs, sur la porte réseau, ne comptent pas.
 
 **Les chiffres** : `App\Babel\Statistiques` :
 

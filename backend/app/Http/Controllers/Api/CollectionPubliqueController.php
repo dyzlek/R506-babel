@@ -3,58 +3,38 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListeRequest;
 use App\Http\Resources\CollectionPubliqueResource;
+use App\Http\Resources\LotResource;
 use App\Models\Collection;
-use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
  * V13 · B3 : les collections publiques, lisibles sans compte, par un visiteur comme par une autre
- * bibliothèque (le réseau est ouvert en lecture, sans jeton).
- *
- * Ce qui n'est jamais montré : une collection privée ou masquée (règle 14), une collection que le lecteur
- * a signalée (V18), et dans une collection, une page marquée d'un texte banni appliqué (règle 18 : seule
- * cette page disparaît, le reste de la collection reste visible).
+ * bibliothèque. Une collection privée, masquée ou inconnue reçoit la même réponse 404.
  */
 class CollectionPubliqueController extends Controller
 {
-    /** La plus récemment modifiée d'abord, par 50, avec le pseudo de l'auteur et le nombre de pages. */
-    public function index(): AnonymousResourceCollection
+    /** La plus récemment modifiée d'abord, avec son nombre de pages (une seule requête, grâce à withCount). */
+    public function index(ListeRequest $request): LotResource
     {
-        $collections = $this->visibles()
-            ->with('user')
-            ->withCount(['pages' => fn (Builder $pages) => $pages->whereNull('adresses.texte_banni_id')])
+        $collections = Collection::query()
+            ->visibles()
+            ->withCount('pagesMontrees')
             ->latest('updated_at')
             ->latest('id')
-            ->paginate(50);
+            ->paginate($request->taille(), page: $request->lot());
 
-        return CollectionPubliqueResource::collection($collections);
+        return new LotResource($collections, CollectionPubliqueResource::class);
     }
 
-    /** Une collection publique avec ses pages dans l'ordre. Privée, masquée ou inconnue : 404, sans dire laquelle. */
-    public function show(int $collection): CollectionPubliqueResource
+    /**
+     * Avec ses pages dans l'ordre. L'identifiant reste un texte : un nombre trop grand pour un entier PHP doit
+     * donner un 404, pas une erreur 500.
+     */
+    public function show(string $id): CollectionPubliqueResource
     {
-        $trouvee = $this->visibles()
-            ->with([
-                'user',
-                'pages' => fn ($pages) => $pages->whereNull('adresses.texte_banni_id'),
-                'pages.bibliotheque',
-            ])
-            ->findOrFail($collection);
-
-        return new CollectionPubliqueResource($trouvee);
-    }
-
-    /** @return Builder<Collection> */
-    private function visibles(): Builder
-    {
-        /** @var User|null $lecteur */
-        $lecteur = auth('sanctum')->user();
-
-        return Collection::query()
-            ->where('est_publique', true)
-            ->whereNull('masque_le')
-            ->nonSignalesPar($lecteur);
+        return new CollectionPubliqueResource(
+            Collection::query()->visibles()->with('pagesMontrees.bibliotheque')->findOrFail($id)
+        );
     }
 }

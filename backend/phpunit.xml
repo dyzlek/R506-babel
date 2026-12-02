@@ -18,8 +18,14 @@
         </include>
     </source>
     <php>
+        <!-- Chaque test démarre Laravel avec Filament : toute la suite dépasse presque les 128 Mo par défaut. -->
+        <ini name="memory_limit" value="512M"/>
         <env name="APP_ENV" value="testing"/>
+        <env name="APP_LOCALE" value="fr"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <!-- Clé du moteur pour les tests seulement : 32 caractères lisibles (« cle-de-test-publique-jamais-prod »),
+             jamais la vraie clé, qui reste dans le .env. Les tests passent ainsi après un simple clone. -->
+        <env name="BABEL_KEY" value="base64:Y2xlLWRlLXRlc3QtcHVibGlxdWUtamFtYWlzLXByb2Q="/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>

@@ -25,6 +25,7 @@ class BibliothequeFactory extends Factory
             'est_locale' => false,
             'etat' => fake()->randomElement(EtatBibliotheque::cases()),
             'echecs_consecutifs' => 0,
+            'vue_annuaire_le' => now(), // un pair du réseau : il figure dans l'annuaire
             // Une empreinte inventée : 64 caractères hexadécimaux, comme celle que publie un pair (B6).
             'empreinte_cle' => hash('sha256', fake()->uuid()),
         ];

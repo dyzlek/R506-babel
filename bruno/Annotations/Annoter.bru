@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/annotations
+  url: {{baseUrl}}/api/v1/app/moi/annotations
   body: json
   auth: bearer
 }
@@ -21,20 +21,22 @@ headers {
 body:json {
   {
     "adresse": "0-w1-s1-v1:1",
-    "contenu": "Annotée depuis Bruno",
+    "contenu": "Écrite avec Bruno",
     "est_publique": true
   }
 }
 
 script:post-response {
   if (res.getStatus() === 201) {
-    bru.setVar("annotationId", res.getBody().data.id);
+    bru.setVar("annotationId", res.getBody().id);
   }
 }
 
 tests {
-  test("201, publique", function () {
+  test("statut 201", function () {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().data.est_publique).to.equal(true);
+  });
+  test("est_a_moi", function () {
+    expect(res.getBody().est_a_moi).to.equal(true);
   });
 }

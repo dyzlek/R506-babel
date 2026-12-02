@@ -19,13 +19,13 @@ Le travail est dans **`App\Babel\Moderation`** :
 - page ajoutée à une collection **publique**, liste rangée, ou collection qui **devient** publique ;
 - **lien court** vers une page ou un livre.
 
-**Ce qu'une marque cache** (règle 18) : les annotations de la page (`GET /api/pages/{adresse}/annotations` renvoie une liste vide), la page dans une collection publique (le reste de la collection reste visible), les pages populaires, les liens courts (410 `ERR_LINK_HIDDEN`). **La page elle-même reste lisible.**
+**Ce qu'une marque cache** (règle 18) : les annotations de la page, la page dans une collection publique (le reste de la collection reste visible) et dans les pages populaires, et les liens courts qui y mènent (404, comme un lien inconnu). **La page elle-même reste lisible.** L'auteur d'un de ces contenus le voit encore, marqué `masquee` pour une annotation ou une page de collection, et peut ouvrir son lien court.
 
 **Tâche de fond** `App\Jobs\ReverifierPublications` : relit toutes les pages désignées par ce qui est publié. Elle est lancée à chaque application et **chaque nuit** (`routes/console.php`, `Schedule::job(...)->daily()`).
 
 **Back-office** (`/admin/textes-bannis`) : déclarer (formulaire texte + motif), appliquer, lever ou rejeter, filtre par statut, badge du nombre de propositions en attente. Avant d'appliquer, la confirmation affiche l'aperçu (A7, étape 4 de la modération en réseau).
 
-**A6 · B5** : `GET /api/reseau/textes-bannis`, la seule route publique qui exige le **jeton réseau** (`Authorization: Bearer …`, middleware `ExigerJetonReseau`). Elle renvoie nos textes **d'origine locale et appliqués** : texte, empreinte, motif, date. Sinon : 401 `ERR_INVALID_NETWORK_TOKEN` (code provisoire).
+**A6 · B5** : `GET /api/v1/textes-bannis`, la seule route de la porte réseau qui exige le **jeton réseau** (`Authorization: Bearer …`, middleware `ExigerJetonReseau`). Elle renvoie `{elements: […]}` avec nos textes **d'origine locale et appliqués**, en `Cache-Control: no-store`. Sans le bon jeton : 401 `ERR_INVALID_NETWORK_TOKEN` et `WWW-Authenticate: Bearer`. Le jeton d'un membre, même administrateur, ne suffit pas (un test le vérifie).
 
 ## Pourquoi
 
@@ -41,10 +41,10 @@ Le travail est dans **`App\Babel\Moderation`** :
 
 ## Reste à faire (milestone 3, besoin du réseau)
 
-- **Relever les textes bannis des pairs** (B5 côté client) : une tâche qui appelle leur route avec le jeton et enregistre les nouveaux en `propose`. Il faut l'annuaire (#31) et le chemin définitif (contrat).
+- **Relever les textes bannis des pairs** (B5 côté client) : une tâche qui appelle leur route avec le jeton et enregistre les nouveaux en `propose`. Il faut l'annuaire (#31).
 - **Vérifier les pages d'une autre bibliothèque** : il faut les lire chez elles (#34). Pour l'instant, `verifier()` les laisse de côté. Elles seront revues au passage nocturne, une fois la lecture distante en place.
 - **V21** : filtrer les collections et pages populaires des pairs avant de les afficher (#36).
 
 ## Tests
 
-`tests/Feature/ModerationTest.php` (16 tests) : déclarer, doublon, tâche de fond, lever, les trois cas de publication (annotation, lien vers une page ou un livre, collection), la route à jeton (sans, faux, non configuré, contenu), le back-office (déclarer, appliquer une proposition, aperçu).
+`tests/Feature/ModerationTest.php` : déclarer, doublon, tâche de fond, lever, les trois cas de publication (annotation, lien vers une page ou un livre, collection), la route à jeton (sans, faux, non configuré, contenu), le back-office (déclarer, appliquer une proposition, aperçu).

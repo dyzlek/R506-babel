@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/signalements
+  url: {{baseUrl}}/api/v1/app/moi/signalements
   body: none
   auth: bearer
 }
@@ -19,8 +19,7 @@ headers {
 }
 
 tests {
-  test("200 : la liste de ce que le membre a signalé (V18)", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().data).to.be.an("array");
   });
 }

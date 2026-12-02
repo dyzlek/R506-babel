@@ -2,80 +2,55 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Babel\Designation;
 use App\Babel\Moderation;
-use App\Babel\Validateur;
-use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AnnoterRequest;
+use App\Http\Requests\ListeRequest;
 use App\Http\Requests\ModifierAnnotationRequest;
 use App\Http\Resources\AnnotationResource;
-use App\Models\Adresse;
+use App\Http\Resources\LotResource;
 use App\Models\Annotation;
-use App\Models\Bibliotheque;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 
 /**
- * Annotations du membre (M6, règle 9) : annoter une page, modifier, supprimer, choisir publique ou
- * privée. Seuls les membres annotent : tout ce contrôleur est derrière auth:sanctum.
- * La lecture publique d'une page (V14) est dans AnnotationsDePageController, sans compte.
+ * Mes annotations (M6, règle 9) : annoter une page, modifier, supprimer, choisir publique ou privée. Seuls
+ * les membres annotent. Les annotations d'une page se lisent avec la page (V14, LirePageController).
  *
- * Pas de vérification automatique du texte : le CDC dit qu'une annotation se signale (V17). La
- * vérification des textes bannis dans la PAGE annotée, à la publication, viendra avec #35.
+ * Le texte d'une annotation n'est pas vérifié automatiquement : il se signale (V17). C'est la PAGE annotée
+ * qui est comparée aux textes bannis, quand l'annotation est publique.
  */
 #[Middleware('auth:sanctum')]
 class AnnotationController extends Controller
 {
-    /** Mes annotations, publiques et privées, la plus récente d'abord, 50 par page de résultats. */
-    public function index(Request $request): AnonymousResourceCollection
+    /** Publiques et privées, la plus récente d'abord. */
+    public function index(ListeRequest $request): LotResource
     {
         $annotations = $this->membre($request)->annotations()
-            ->with('adresse.bibliotheque')
+            ->with(['user', 'adresse.bibliotheque'])
             ->latest()
             ->latest('id')
-            ->paginate(50);
+            ->paginate($request->taille(), page: $request->lot());
 
-        return AnnotationResource::collection($annotations);
+        return new LotResource($annotations, AnnotationResource::class);
     }
 
     /** M6 : annoter une page (d'ici, ou d'ailleurs comme un marque-page, M13). 201. */
-    public function store(AnnoterRequest $request, Validateur $validateur, Moderation $moderation): AnnotationResource
+    public function store(AnnoterRequest $request, Designation $designation, Moderation $moderation): AnnotationResource
     {
-        $adresse = $request->string('adresse')->toString();
-
-        // Règle 4 : une annotation vise toujours une page, jamais un livre entier.
-        $resultat = $validateur->validerPage($adresse);
-        if (! $resultat->valide) {
-            throw ErreurApi::depuisValidation($resultat);
-        }
-
-        $bibliotheque = $request->filled('bibliotheque')
-            ? Bibliotheque::query()->where('identifiant', $request->string('bibliotheque')->toString())->firstOrFail()
-            : Bibliotheque::locale();
+        $page = $designation->page($request->validated('adresse'), $request->validated('bibliotheque'));
 
         // Plusieurs annotations du même membre sur la même page sont permises : le MLD n'a pas d'unicité.
         $annotation = $this->membre($request)->annotations()->create([
-            'adresse_id' => Adresse::enregistrer($bibliotheque, $adresse)->id,
-            'contenu' => $request->string('contenu')->toString(),
-            'est_publique' => $request->boolean('est_publique'),
+            'adresse_id' => $page->id,
+            ...$request->safe()->only(['contenu', 'est_publique']),
         ]);
 
-        // Étape 3 de la modération : publier, c'est faire vérifier la page visée contre les textes bannis.
-        if ($annotation->est_publique) {
-            $moderation->verifierAvantPublication($annotation->adresse);
-        }
-
-        return new AnnotationResource($annotation->load('adresse.bibliotheque'));
-    }
-
-    #[Authorize('view', 'annotation')]
-    public function show(Annotation $annotation): AnnotationResource
-    {
-        return new AnnotationResource($annotation->load('adresse.bibliotheque'));
+        return $this->verifiee($annotation, $moderation);
     }
 
     /**
@@ -87,11 +62,7 @@ class AnnotationController extends Controller
     {
         $annotation->update($request->validated());
 
-        if ($annotation->est_publique) { // rendue publique ou réécrite en public : on revérifie la page
-            $moderation->verifierAvantPublication($annotation->load('adresse')->adresse);
-        }
-
-        return new AnnotationResource($annotation->load('adresse.bibliotheque'));
+        return $this->verifiee($annotation, $moderation);
     }
 
     /** M6 : supprimer. 204. Ses signalements partent avec elle (règle 13, cascade). */
@@ -101,6 +72,18 @@ class AnnotationController extends Controller
         $annotation->delete();
 
         return response()->noContent();
+    }
+
+    /** Étape 3 de la modération : publier, c'est faire comparer la page visée aux textes bannis appliqués. */
+    private function verifiee(Annotation $annotation, Moderation $moderation): AnnotationResource
+    {
+        $annotation->load(['user', 'adresse.bibliotheque']);
+
+        if ($annotation->est_publique) {
+            $moderation->verifierAvantPublication($annotation->adresse);
+        }
+
+        return new AnnotationResource($annotation);
     }
 
     private function membre(Request $request): User

@@ -2,13 +2,16 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * M10 : confirmer avant d'effacer. Avec un mot de passe : le redonner (current_password).
- * Compte GitHub sans mot de passe : retaper son pseudo, comme sur GitHub pour supprimer un dépôt.
+ * M10 : une confirmation, car la suppression est irréversible. Le mot de passe est vérifié ensuite dans le
+ * contrôleur : faux, il donne 401 (contrat), alors qu'une règle de validation répondrait 422.
+ *
+ * Un compte venu de GitHub n'a pas de mot de passe (le contrat ne prévoit pas ce cas) : il confirme en
+ * retapant son pseudo. Sans cela, il ne pourrait pas effacer ses données, ce que le RGPD exige.
  */
 class SupprimerCompteRequest extends FormRequest
 {
@@ -17,13 +20,14 @@ class SupprimerCompteRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, ValidationRule|array<mixed>|string> */
+    /** @return array<string, list<mixed>> */
     public function rules(): array
     {
+        /** @var User $membre */
         $membre = $this->user();
 
-        return $membre?->password !== null
-            ? ['current_password' => ['required', 'string', 'current_password:sanctum']]
-            : ['pseudo' => ['required', 'string', Rule::in([$membre?->pseudo])]];
+        return $membre->password !== null
+            ? ['mot_de_passe' => ['required', 'string']]
+            : ['pseudo' => ['required', 'string', Rule::in([$membre->pseudo])]];
     }
 }

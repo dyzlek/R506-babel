@@ -77,6 +77,20 @@ La colonne s'appelle `pseudo` (50 caractères, unique), comme dans le MLD : une 
 - **Comment, sans `->check()`.** Laravel 13 n'a pas de méthode pour une contrainte `CHECK`. On l'écrit dans la définition d'une colonne avec `rawColumn()`, comme Laravel le fait lui-même pour `enum()` sous SQLite. SQLite accepte qu'une telle contrainte lise les autres colonnes de la ligne. La clé étrangère de cette colonne se déclare alors à part (`$table->foreign(...)`).
 - **Portabilité.** Le SQL écrit est accepté par SQLite et PostgreSQL. MySQL n'a pas d'index partiel : à revoir si on change de base.
 
+### Ce que le contrat d'API commun ajoute au MLD (1er décembre)
+
+Migration `2026_12_01_000001_aligner_les_tables_sur_le_contrat.php`. C'est une nouvelle migration et non une retouche des anciennes : Laravel ne rejoue pas celles qui ont déjà tourné.
+
+| Ajout | Pourquoi |
+|---|---|
+| `a_convertir` sur `marque_pages`, `collection_pages` et `annotations` | vrai si l'adresse vient d'un import et désigne encore l'ancienne bibliothèque (M12). Pas sur `adresses`, que tous les membres partagent : un autre a pu garder cette page exprès chez un pair (M13) |
+| `bibliotheques.application_web` | adresse publique de l'application web d'un pair (V16, V21) |
+| `recherches.mode` accepte `page` | le contrat garde aussi ces recherches, le MLD n'avait que `exact` et `bruit` |
+
+Sous SQLite, changer une colonne reconstruit la table et oublie les `CHECK` des autres colonnes. La migration redéclare donc aussi celui de `portee`. `ModeleDeDonneesTest` vérifie les deux, et la migration a été essayée sur une copie de la base : mêmes lignes à l'aller, au retour et en la relançant.
+
+Les longueurs du contrat (pseudo 30, titre 100…) sont vérifiées par les FormRequest, à partir de `App\Babel\Contrat`. Les colonnes du MLD, plus larges, ne changent pas.
+
 ### Suppressions (règles 13, 18, 19)
 
 - Supprimer un compte (`cascadeOnDelete` sur `user_id`) efface ses marque-pages, collections (et leurs pages, leurs liens courts), annotations, votes, recherches et liens courts. Ses signalements restent, sans auteur (`auteur_id` en `nullOnDelete`).

@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/pages/0-w1-s1-v1
+  url: {{baseUrl}}/api/v1/pages/0-w1-s1-v1
   body: none
   auth: none
 }
@@ -15,8 +15,10 @@ headers {
 }
 
 tests {
-  test("422 sur le champ page", function () {
+  test("statut 422", function () {
     expect(res.getStatus()).to.equal(422);
+  });
+  test("erreurs.0.champ", function () {
     expect(res.getBody().erreurs[0].champ).to.equal("page");
   });
 }

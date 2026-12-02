@@ -1,0 +1,32 @@
+meta {
+  name: Retirer la page 2
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/app/moi/collections/{{collectionId}}/pages/2
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
+}
+
+headers {
+  Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("pages.1.adresse", function () {
+    expect(res.getBody().pages[1].adresse).to.equal("0-w1-s1-v1:3");
+  });
+}
+
+docs {
+  La page suivante remonte d'un rang.
+}

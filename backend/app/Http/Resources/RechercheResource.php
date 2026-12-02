@@ -7,18 +7,19 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Forme de la réponse « recherche » : c'est le contrat. Les autres bibliothèques l'appellent pour une
- * recherche sur tout le réseau (B2) : renommer un champ ici casse le réseau.
+ * Schéma ResultatRecherche du contrat, sur les deux portes. « texte_normalise » montre ce qui a réellement été
+ * cherché (V6).
  *
  * @property-read ResultatRecherche $resource
  */
 class RechercheResource extends JsonResource
 {
-    /** @return array{texte: string, mode: string, adresse: string} */
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
-            'texte' => $this->resource->texte,
+            'bibliotheque' => $this->resource->bibliotheque,
+            'texte_normalise' => $this->resource->texte,
             'mode' => $this->resource->mode,
             'adresse' => $this->resource->adresse,
         ];

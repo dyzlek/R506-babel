@@ -2,35 +2,35 @@
 
 ## Ce qui est fait
 
-### V13 · B3 : collections publiques (sans compte)
+### V13 · B3 : collections publiques (sans compte, porte réseau)
 
-- `GET /api/collections-publiques` : les collections **publiques et non masquées**, la plus récemment modifiée d'abord, par 50, avec le **pseudo** de l'auteur et le nombre de pages.
-- `GET /api/collections-publiques/{id}` : une collection avec ses pages dans l'ordre. Privée, masquée ou inconnue : **404**, sans dire laquelle.
-- `CollectionPubliqueController`, `CollectionPubliqueResource`.
-
-Ce qui n'est jamais montré : une collection privée ou masquée (règle 14) ; une collection que le lecteur a signalée (V18) ; **dans** une collection, une page marquée d'un texte banni appliqué (règle 18 : seule cette page disparaît, le reste reste visible).
+- `GET /api/v1/collections` : les collections **publiques et non masquées**, la plus récemment modifiée d'abord, par lots : `{id, nom, description, nombre_pages, maj_le}`. Sans leur auteur.
+- `GET /api/v1/collections/{id}` : la même chose, avec ses pages `{position, bibliotheque, adresse}`. Privée, masquée ou inconnue : **la même réponse 404**.
+- **Règle 18** : une page qui contient un texte banni disparaît, et n'est plus comptée dans `nombre_pages`. Les autres gardent leur position : on ne renumérote pas (contrat).
 
 ### M7 : voter pour ou contre une page (membre)
 
-- `PUT /api/pages/{adresse}/vote` avec `{"valeur": 1}` ou `{"valeur": -1}` (et `bibliotheque` facultative, M13) → 200.
-- `DELETE /api/pages/{adresse}/vote` → 204.
-- F5 `validerPage` : on ne vote pas pour un livre.
+- `PUT /api/v1/app/pages/{adresse}/vote` avec `{"valeur": 1}` ou `{"valeur": -1}`, de vrais nombres JSON. `?bibliotheque=` vise une page d'ailleurs (M13).
+- `DELETE` sur le même chemin retire le vote. Sans vote à retirer, la réponse est la même.
+- Les deux répondent 200 `{bibliotheque, adresse, mon_vote, score}` : l'application web n'a rien à relire.
+- `GET /api/v1/app/moi/votes` : mes votes.
 
-### B4 : pages populaires (sans compte)
+### B4 : pages populaires (sans compte, porte réseau)
 
-- `GET /api/pages-populaires` : les **20** pages de chez nous au meilleur score.
-- **score = somme des votes (+1 / −1) + nombre de marque-pages**. La réponse donne `adresse`, `votes`, `marque_pages`, `score`.
+- `GET /api/v1/pages-populaires?taille=20` → `{elements: [{bibliotheque, adresse, score}]}`, 50 pages au plus.
+- **score = somme des votes (+1 / −1) + nombre de marque-pages**.
+- Les pages d'**autres bibliothèques** y figurent aussi : ce sont les pages que **nos** membres aiment (CDC et exemple du contrat). Une page qui contient un texte banni n'y est pas.
 
 ## Pourquoi
 
-- **Une route à part** (`collections-publiques`) plutôt que d'ouvrir `GET /api/collections` : celle-ci montre *mes* collections (privées comprises), avec une Policy « auteur seulement ». Mélanger les deux dans une même route ferait dépendre la réponse de qui la demande, avec un risque de fuite. Le chemin définitif viendra du contrat commun.
-- **Le pseudo, jamais l'email ni l'id de l'auteur** : `CollectionPubliqueResource` est différente de `CollectionResource`.
+- **Deux routes séparées** : `/collections` montre celles de tout le monde, `/app/moi/collections` montre *les miennes*, privées comprises. Mélanger les deux dans une même route ferait dépendre la réponse de qui la demande, avec un risque de fuite.
+- **Rien sur l'auteur** (contrat) : `CollectionPubliqueResource` est différente de `CollectionResource`.
 - **404 pour une collection privée**, comme pour une inconnue : on ne révèle pas qu'elle existe.
 - **PUT pour voter** : on pose « mon vote sur cette page ». Envoyé deux fois, il donne le même état (idempotent). Revoter change la valeur, on ne cumule pas (règle 10 : clé composée `(user_id, adresse_id)`).
 - **`upsert` pour voter** : **une** requête qui crée la ligne si elle manque, sinon change la valeur. On passe par la table plutôt que par `syncWithoutDetaching`, qui voulait dater une colonne `updated_at` que `votes` n'a pas.
 - **Les pages populaires sont calculées, jamais stockées** (règle 10) : `withSum('votes', 'valeur')` + `withCount('marquePages')` dans **une seule** requête SQL. Un total anonyme : on ne dit ni qui a voté, ni qui garde la page.
 - **Un marque-page compte comme un vote pour** : le CDC dit « à partir des votes et du nombre de marque-pages » sans donner la formule. **Choix du groupe**, à défendre ou à changer (une ligne dans `PagesPopulairesController`).
-- **Seulement nos pages** : les pages populaires d'une autre bibliothèque sont à elle (V21, issue #36).
+- **Le score est calculé à un seul endroit** (`Adresse::score()` et la portée `avecScore()`). La page lue, le vote et les pages populaires donnent donc toujours le même.
 - **N+1** : la liste des collections publiques se fait en un nombre fixe de requêtes, quel que soit le nombre de collections (test).
 
 ## Reste à faire
@@ -39,4 +39,4 @@ Les collections et pages populaires **des autres bibliothèques** (V21, #36), en
 
 ## Tests
 
-`tests/Feature/Api/DecouverteTest.php` (9 tests). Bruno : dossier `Decouverte`.
+`tests/Feature/Api/DecouverteTest.php`. Bruno : dossier `Decouverte`.

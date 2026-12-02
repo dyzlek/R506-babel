@@ -52,8 +52,9 @@ describe('A5 : déclarer, lever', function () {
         app(Moderation::class)->declarer($this->texte); // la file est « sync » en test : la tâche passe tout de suite
 
         expect($annotation->adresse->fresh()?->texte_banni_id)->not->toBeNull();
-        $this->getJson('/api/pages/0-w1-s1-v1:7/annotations')->assertOk()->assertJsonCount(0, 'data');
-        $this->getJson('/api/pages/0-w1-s1-v1:7')->assertOk(); // la page, elle, reste lisible
+        // La page, elle, reste lisible : on ne masque jamais une page.
+        $this->getJson('/api/v1/app/pages/0-w1-s1-v1:7')->assertOk()->assertJsonPath('annotations', []);
+        $this->getJson('/api/v1/pages/0-w1-s1-v1:7')->assertOk();
     });
 
     test('lever retire les marques, et l\'annotation réapparaît', function () {
@@ -64,7 +65,7 @@ describe('A5 : déclarer, lever', function () {
 
         expect($banni->fresh()?->statut)->toBe(StatutTexteBanni::Rejete)
             ->and(Adresse::query()->whereNotNull('texte_banni_id')->count())->toBe(0);
-        $this->getJson('/api/pages/0-w1-s1-v1:7/annotations')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/app/pages/0-w1-s1-v1:7')->assertJsonCount(1, 'annotations');
     });
 });
 
@@ -73,34 +74,41 @@ describe('étape 3 : vérifier au moment de publier', function () {
 
     test('une annotation publique sur la page est cachée tout de suite', function () {
         $this->actingAs($this->membre, 'sanctum')
-            ->postJson('/api/annotations', ['adresse' => '0-w1-s1-v1:7', 'contenu' => 'vu', 'est_publique' => true])
-            ->assertCreated();
+            ->postJson('/api/v1/app/moi/annotations', ['adresse' => '0-w1-s1-v1:7', 'contenu' => 'vu', 'est_publique' => true])
+            ->assertCreated()
+            ->assertJsonPath('masquee', true); // son auteur le sait tout de suite
 
-        $this->getJson('/api/pages/0-w1-s1-v1:7/annotations')->assertJsonCount(0, 'data');
+        app('auth')->forgetGuards(); // la suite est lue par un visiteur
+        $this->getJson('/api/v1/app/pages/0-w1-s1-v1:7')->assertOk()->assertJsonPath('annotations', []);
     });
 
-    test('un lien court vers la page, ou vers son livre entier, ne s\'ouvre plus (410)', function () {
-        $page = $this->postJson('/api/liens-courts', ['adresse' => '0-w1-s1-v1:7'])->assertCreated()->json('data.slug');
-        $livre = $this->postJson('/api/liens-courts', ['adresse' => '0-w1-s1-v1'])->assertCreated()->json('data.slug');
+    test('un lien court vers la page, ou vers son livre entier, ne s\'ouvre pas (404)', function () {
+        foreach (['0-w1-s1-v1:7', '0-w1-s1-v1'] as $adresse) {
+            $slug = $this->postJson('/api/v1/app/liens-courts', ['cible' => ['type' => 'adresse', 'adresse' => $adresse]])
+                ->assertCreated()
+                ->json('slug');
 
-        $this->getJson("/api/liens-courts/{$page}")->assertStatus(410)->assertJsonPath('erreurs.0.code', 'ERR_LINK_HIDDEN');
-        $this->getJson("/api/liens-courts/{$livre}")->assertStatus(410);
+            $this->getJson("/api/v1/app/liens-courts/{$slug}")
+                ->assertNotFound()
+                ->assertJsonPath('erreurs.0.code', 'ERR_NOT_FOUND');
+        }
     });
 
     test('dans une collection publique, seule la page marquée disparaît', function () {
         $collection = Collection::factory()->publique()->for($this->membre)->create();
-        $this->actingAs($this->membre, 'sanctum')->putJson("/api/collections/{$collection->id}/pages", ['pages' => [
+        $this->actingAs($this->membre, 'sanctum')->putJson("/api/v1/app/moi/collections/{$collection->id}/pages", ['pages' => [
             ['adresse' => '0-w1-s1-v1:6'],
             ['adresse' => '0-w1-s1-v1:7'],
         ]])->assertOk();
 
-        $this->getJson("/api/collections-publiques/{$collection->id}")
-            ->assertJsonCount(1, 'data.pages')
-            ->assertJsonPath('data.pages.0.page.adresse', '0-w1-s1-v1:6');
+        $this->getJson("/api/v1/collections/{$collection->id}")
+            ->assertOk()
+            ->assertJsonPath('pages.*.adresse', ['0-w1-s1-v1:6']);
     });
 
     test('une page sans texte banni n\'est pas marquée', function () {
-        $this->postJson('/api/liens-courts', ['adresse' => '0-w1-s1-v1:6'])->assertCreated();
+        $this->postJson('/api/v1/app/liens-courts', ['cible' => ['type' => 'adresse', 'adresse' => '0-w1-s1-v1:6']])
+            ->assertCreated();
 
         expect(Adresse::query()->where('page', 6)->firstOrFail()->texte_banni_id)->toBeNull();
     });
@@ -110,14 +118,23 @@ describe('A6 · B5 : la route des textes bannis, réservée au réseau', functio
     beforeEach(fn () => config(['bibliotheque.jeton_reseau' => 'jeton-de-test']));
 
     test('sans jeton ou avec un faux : 401', function () {
-        $this->getJson('/api/reseau/textes-bannis')->assertUnauthorized()->assertJsonPath('erreurs.0.code', 'ERR_INVALID_NETWORK_TOKEN');
-        $this->withToken('faux')->getJson('/api/reseau/textes-bannis')->assertUnauthorized();
+        $this->getJson('/api/v1/textes-bannis')
+            ->assertUnauthorized()
+            ->assertHeader('WWW-Authenticate', 'Bearer')
+            ->assertJsonPath('erreurs.0.code', 'ERR_INVALID_NETWORK_TOKEN');
+        $this->withToken('faux')->getJson('/api/v1/textes-bannis')->assertUnauthorized();
+    });
+
+    test('le jeton d\'un membre, même administrateur, n\'est pas le jeton réseau : 401', function () {
+        $jeton = User::factory()->admin()->create()->createToken('test')->plainTextToken;
+
+        $this->withToken($jeton)->getJson('/api/v1/textes-bannis')->assertUnauthorized();
     });
 
     test('jeton non configuré chez nous : personne n\'entre, même avec un jeton vide', function () {
         config(['bibliotheque.jeton_reseau' => null]);
 
-        $this->withToken('')->getJson('/api/reseau/textes-bannis')->assertUnauthorized();
+        $this->withToken('')->getJson('/api/v1/textes-bannis')->assertUnauthorized();
     });
 
     test('seulement nos textes appliqués, jamais ceux d\'ailleurs ni les levés', function () {
@@ -125,11 +142,13 @@ describe('A6 · B5 : la route des textes bannis, réservée au réseau', functio
         app(Moderation::class)->rejeter(app(Moderation::class)->declarer('texte leve'));
         TexteBanni::factory()->for(Bibliotheque::factory(), 'origine')->create(); // venu d'un pair
 
-        $this->withToken('jeton-de-test')->getJson('/api/reseau/textes-bannis')
+        $reponse = $this->withToken('jeton-de-test')->getJson('/api/v1/textes-bannis')
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.texte', 'premier texte')
-            ->assertJsonPath('data.0.empreinte', $applique->empreinte);
+            ->assertJsonCount(1, 'elements')
+            ->assertJsonPath('elements.0.texte', 'premier texte')
+            ->assertJsonPath('elements.0.empreinte', $applique->empreinte);
+
+        expect($reponse->headers->get('Cache-Control'))->toContain('no-store');
     });
 });
 
@@ -161,16 +180,20 @@ describe('A5 · A7 dans le back-office', function () {
     });
 });
 
-test('liens-courts:nettoyer efface les liens de visiteurs expirés, pas ceux des membres', function () {
+test('liens-courts:nettoyer efface les liens de visiteurs expirés depuis 30 jours, jamais ceux des membres', function () {
     $page = Adresse::enregistrer($this->ici, '0-w1-s1-v1:1');
-    $expire = LienCourt::factory()->for($page)->create(['expire_le' => now()->subDay()]);
+    $vieux = LienCourt::factory()->for($page)->create(['expire_le' => now()->subDays(31)]);
+    $recent = LienCourt::factory()->for($page)->create(['expire_le' => now()->subDay()]);
     $valide = LienCourt::factory()->for($page)->create(['expire_le' => now()->addDay()]);
-    $membre = LienCourt::factory()->parUnMembre($this->membre)->for($page)->create();
+    $sansFin = LienCourt::factory()->parUnMembre($this->membre)->for($page)->create();
+    $duMembre = LienCourt::factory()->parUnMembre($this->membre)->for($page)->create(['expire_le' => now()->subDays(31)]);
 
     $this->artisan('liens-courts:nettoyer')->assertSuccessful();
 
-    expect(LienCourt::query()->pluck('id')->sort()->values()->all())->toBe(collect([$valide->id, $membre->id])->sort()->values()->all())
-        ->and(LienCourt::query()->find($expire->id))->toBeNull();
+    expect(LienCourt::query()->find($vieux->id))->toBeNull()
+        ->and(LienCourt::query()->oldest('id')->pluck('id')->all())
+        ->toBe([$recent->id, $valide->id, $sansFin->id, $duMembre->id]);
+    $this->getJson("/api/v1/app/liens-courts/{$recent->slug}")->assertStatus(410); // expiré, pas inconnu
 });
 
 test('l\'avatar du back-office est dessiné ici, sans service extérieur', function () {

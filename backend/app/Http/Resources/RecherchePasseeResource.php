@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Une recherche de mon historique (M8). Pas d'adresse : elle n'est pas stockée (règle 12).
+ * Schéma RechercheEnregistree du contrat (M8). Pas d'adresse : elle n'est pas stockée (règle 12).
  *
  * @mixin Recherche
  */
@@ -17,7 +17,7 @@ class RecherchePasseeResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => (string) $this->id,
             'texte' => $this->texte,
             'mode' => $this->mode->value,
             'portee' => $this->portee->value,

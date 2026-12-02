@@ -2,15 +2,15 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Annotation;
+use App\Babel\Contrat;
+use App\Http\Requests\Concerns\DesigneUnePage;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
-/**
- * POST /api/annotations (M6). L'adresse elle-même est vérifiée par F5 dans le contrôleur.
- */
+/** M6 : annoter une page, d'ici ou d'ailleurs, en public ou en privé. */
 class AnnoterRequest extends FormRequest
 {
+    use DesigneUnePage;
+
     /** Tout membre connecté peut annoter : auth:sanctum suffit (seuls les membres annotent). */
     public function authorize(): bool
     {
@@ -21,13 +21,11 @@ class AnnoterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'adresse' => ['required', 'string'],
-            'bibliotheque' => ['nullable', 'string', Rule::exists('bibliotheques', 'identifiant')],
-            // Règle 9 : au plus 2 000 caractères. « max » compte les caractères (mb_strlen), pas les octets :
-            // un « é » compte pour un. required refuse aussi une annotation faite seulement d'espaces.
-            'contenu' => ['required', 'string', 'max:'.Annotation::LONGUEUR_MAX],
-            // Pas de valeur par défaut : publique ou privée est un choix explicite du membre (comme en base).
-            'est_publique' => ['required', 'boolean'],
+            ...$this->reglesDeLaPage(),
+            // Règle 9. « max » compte les caractères, pas les octets : un « é » compte pour un.
+            'contenu' => ['required', 'string', 'max:'.Contrat::ANNOTATION_MAX],
+            // Pas de valeur par défaut : publique ou privée est un choix explicite du membre.
+            'est_publique' => ['required', 'boolean:strict'],
         ];
     }
 }

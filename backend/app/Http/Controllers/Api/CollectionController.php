@@ -2,29 +2,28 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Babel\Designation;
 use App\Babel\Moderation;
-use App\Babel\Validateur;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AjouterPageRequest;
 use App\Http\Requests\CreerCollectionRequest;
+use App\Http\Requests\ListeRequest;
 use App\Http\Requests\ModifierCollectionRequest;
 use App\Http\Requests\RangerPagesRequest;
 use App\Http\Resources\CollectionResource;
-use App\Models\Adresse;
-use App\Models\Bibliotheque;
+use App\Http\Resources\LotResource;
 use App\Models\Collection;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
-use Illuminate\Support\Facades\DB;
 
 /**
- * Collections du membre (M4, M5, M13, règle 8) : créer, renommer, rendre publique, supprimer,
- * ranger des pages dans l'ordre voulu. Réservées aux membres connectés (session du front ou jeton).
+ * Mes collections (M4, M5, M13, règle 8) : créer, renommer, rendre publique, supprimer, ranger des pages dans
+ * l'ordre voulu. Celle d'un autre membre répond 404, même publique (Policy) : la lecture publique est dans
+ * CollectionPubliqueController.
  *
  * Textes bannis (#35) : une page qui arrive dans une collection publique, ou une collection qui devient
  * publique, est vérifiée (App\Babel\Moderation).
@@ -32,34 +31,28 @@ use Illuminate\Support\Facades\DB;
 #[Middleware('auth:sanctum')]
 class CollectionController extends Controller
 {
-    /**
-     * Mes collections, la plus récemment modifiée d'abord, avec leur nombre de pages (withCount :
-     * une seule requête en plus, quel que soit le nombre de collections).
-     */
-    public function index(Request $request): AnonymousResourceCollection
+    /** La plus récemment modifiée d'abord, avec son nombre de pages (une seule requête, grâce à withCount). */
+    public function index(ListeRequest $request): LotResource
     {
         $collections = $this->membre($request)->collections()
             ->withCount('pages')
             ->latest('updated_at')
             ->latest('id')
-            ->paginate(50);
+            ->paginate($request->taille(), page: $request->lot());
 
-        return CollectionResource::collection($collections);
+        return new LotResource($collections, CollectionResource::class);
     }
 
     /** M4 : créer une collection, vide et privée par défaut (M5). 201. */
     public function store(CreerCollectionRequest $request): CollectionResource
     {
-        $collection = $this->membre($request)->collections()->create($request->validated());
-
-        return new CollectionResource($collection->load('pages.bibliotheque'));
+        return $this->avecSesPages($this->membre($request)->collections()->create($request->validated()));
     }
 
-    /** Une de mes collections avec ses pages dans l'ordre. 403 si ce n'est pas la mienne. */
     #[Authorize('view', 'collection')]
     public function show(Collection $collection): CollectionResource
     {
-        return new CollectionResource($collection->load('pages.bibliotheque'));
+        return $this->avecSesPages($collection);
     }
 
     /** M4 renommer, M5 rendre publique ou privée. */
@@ -69,7 +62,7 @@ class CollectionController extends Controller
         $collection->update($request->validated());
         $this->verifierSiPublique($collection, $moderation);
 
-        return new CollectionResource($collection->load('pages.bibliotheque'));
+        return $this->avecSesPages($collection);
     }
 
     /**
@@ -84,56 +77,79 @@ class CollectionController extends Controller
         return response()->noContent();
     }
 
-    /** M4 · M13 : ajouter une page (d'ici ou d'ailleurs) à la fin. 200 avec la collection : on la modifie, on ne crée pas de ressource adressable. */
+    /**
+     * M4 · M13 : ranger une page, d'ici ou d'ailleurs. À la fin, ou à « position » : les suivantes se décalent.
+     * 200 et non 201 : on modifie la collection, une page rangée n'a pas d'adresse à elle dans l'API.
+     */
     #[Authorize('update', 'collection')]
-    public function ajouterPage(AjouterPageRequest $request, Collection $collection, Validateur $validateur, Moderation $moderation): CollectionResource
+    public function ajouterPage(AjouterPageRequest $request, Collection $collection, Designation $designation, Moderation $moderation): CollectionResource
     {
-        $page = $this->enregistrerPage(
-            $validateur,
-            $request->string('adresse')->toString(),
-            $request->input('bibliotheque'),
-        );
+        $page = $designation->page($request->validated('adresse'), $request->validated('bibliotheque'));
+        $position = $request->validated('position');
 
-        // La position suivante se calcule et s'écrit dans une transaction : deux ajouts en même temps
-        // ne prennent pas la même position (la clé (collection_id, position) le refuserait de toute façon).
-        DB::transaction(function () use ($collection, $page) {
-            $derniere = (int) DB::table('collection_pages')->where('collection_id', $collection->id)->max('position');
-            $collection->pages()->attach($page->id, ['position' => $derniere + 1]);
-            $collection->touch(); // la collection est modifiée : updated_at avance
+        // La position est contrôlée dans la transaction de ranger() : le nombre de pages ne change pas entre
+        // le contrôle et l'écriture.
+        $collection->ranger(function (array $pages) use ($page, $position): array {
+            $derniere = count($pages) + 1;
+            if ($position !== null && $position > $derniere) {
+                throw ErreurApi::parametre('position', "La position doit être comprise entre 1 et $derniere.");
+            }
+            array_splice($pages, ($position ?? $derniere) - 1, 0, [['adresse_id' => $page->id, 'a_convertir' => false]]);
+
+            return $pages;
         });
 
         if ($collection->est_publique) {
             $moderation->verifierAvantPublication($page);
         }
 
-        return new CollectionResource($collection->load('pages.bibliotheque'));
+        return $this->avecSesPages($collection);
     }
 
     /**
-     * M4 : ranger les pages. Le front renvoie la liste complète dans l'ordre voulu ; elle remplace
-     * l'ancienne. Positions 1, 2, 3… sans trou. Une même page peut revenir deux fois (règle 8).
+     * M4 : réordonner. La liste envoyée remplace l'ancienne ; une même page peut y revenir (règle 8). Toutes
+     * les adresses sont vérifiées AVANT de toucher à la collection : une seule fausse et rien ne change.
      */
     #[Authorize('update', 'collection')]
-    public function rangerPages(RangerPagesRequest $request, Collection $collection, Validateur $validateur, Moderation $moderation): CollectionResource
+    public function rangerPages(RangerPagesRequest $request, Collection $collection, Designation $designation, Moderation $moderation): CollectionResource
     {
         /** @var list<array{adresse: string, bibliotheque?: string|null}> $demandees */
         $demandees = $request->validated('pages');
+        $nouvelles = $designation->pages($demandees);
 
-        // Toutes les adresses sont vérifiées AVANT de toucher à la collection : une seule fausse et rien ne change.
-        $ids = array_map(
-            fn (array $p) => $this->enregistrerPage($validateur, $p['adresse'], $p['bibliotheque'] ?? null)->id,
-            $demandees,
-        );
+        $collection->ranger(function (array $pages) use ($nouvelles): array {
+            // Réordonner ne change pas ce qui reste à convertir après un import (M12).
+            $aConvertir = array_column(array_filter($pages, fn (array $p) => $p['a_convertir']), 'a_convertir', 'adresse_id');
 
-        DB::transaction(function () use ($collection, $ids) {
-            $collection->pages()->detach();
-            foreach ($ids as $i => $id) {
-                $collection->pages()->attach($id, ['position' => $i + 1]);
-            }
-            $collection->touch();
+            return array_map(
+                fn ($page) => ['adresse_id' => $page->id, 'a_convertir' => $aConvertir[$page->id] ?? false],
+                $nouvelles,
+            );
         });
         $this->verifierSiPublique($collection, $moderation);
 
+        return $this->avecSesPages($collection);
+    }
+
+    /** Retirer la page à cette position ; les suivantes remontent d'un rang. Position inconnue : 404. */
+    #[Authorize('update', 'collection')]
+    public function retirerPage(Collection $collection, string $position): CollectionResource
+    {
+        $collection->ranger(function (array $pages) use ($position): array {
+            if (! ctype_digit($position) || ! isset($pages[(int) $position - 1])) {
+                throw ErreurApi::introuvable('position');
+            }
+            array_splice($pages, (int) $position - 1, 1);
+
+            return $pages;
+        });
+
+        return $this->avecSesPages($collection);
+    }
+
+    /** load() et pas loadMissing() : les pages viennent peut-être de changer, il faut les relire. */
+    private function avecSesPages(Collection $collection): CollectionResource
+    {
         return new CollectionResource($collection->load('pages.bibliotheque'));
     }
 
@@ -149,24 +165,6 @@ class CollectionController extends Controller
         foreach ($collection->pages()->with('bibliotheque')->get()->unique('id') as $page) {
             $moderation->verifier($page);
         }
-    }
-
-    /**
-     * F5 en mode page (règle 4 : une collection ne range jamais un livre entier), puis l'adresse
-     * enregistrée une fois (règle 2), dans sa bibliothèque (la nôtre si absente, M13 sinon).
-     */
-    private function enregistrerPage(Validateur $validateur, string $adresse, mixed $bibliotheque): Adresse
-    {
-        $resultat = $validateur->validerPage($adresse);
-        if (! $resultat->valide) {
-            throw ErreurApi::depuisValidation($resultat);
-        }
-
-        $bibliotheque = is_string($bibliotheque) && $bibliotheque !== ''
-            ? Bibliotheque::query()->where('identifiant', $bibliotheque)->firstOrFail()
-            : Bibliotheque::locale();
-
-        return Adresse::enregistrer($bibliotheque, $adresse);
     }
 
     /** auth:sanctum garantit un membre connecté. */

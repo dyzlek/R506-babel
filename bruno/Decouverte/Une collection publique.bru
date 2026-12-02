@@ -5,11 +5,24 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/collections-publiques/1
+  url: {{baseUrl}}/api/v1/collections/{{collectionId}}
   body: none
   auth: none
 }
 
 headers {
   Accept: application/json
+}
+
+tests {
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("nombre_pages", function () {
+    expect(res.getBody().nombre_pages).to.equal(2);
+  });
+}
+
+docs {
+  À lancer après le dossier Collections, jusqu'à « Rendre publique ».
 }

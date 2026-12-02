@@ -1,0 +1,38 @@
+meta {
+  name: Mode inconnu et texte vide
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/recherches
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "texte": "",
+    "mode": "flou"
+  }
+}
+
+tests {
+  test("statut 422", function () {
+    expect(res.getStatus()).to.equal(422);
+  });
+  test("erreurs.length", function () {
+    expect(res.getBody().erreurs.length).to.equal(1);
+  });
+  test("erreurs.0.code", function () {
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_UNKNOWN_MODE");
+  });
+}
+
+docs {
+  Une seule erreur à la fois (contrat) : le mode d'abord.
+}

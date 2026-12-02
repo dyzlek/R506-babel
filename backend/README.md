@@ -1,6 +1,6 @@
 # backend : serveur de la bibliothèque (R5.06)
 
-Laravel 13 (starter kit Livewire pour l'authentification, Pest), PHP 8.3+ avec l'extension **GMP**, SQLite. Moteur fourni : `but-mmi-beziers/babel-moteur`. À venir : API REST décrite en OpenAPI, Sanctum, Filament (back-office), Reverb.
+Laravel 13, PHP 8.3+ avec les extensions **GMP** et **intl**, SQLite. API REST qui suit le [contrat commun](../docs/contrat/openapi.yaml), jetons Sanctum, back-office Filament, tests Pest. Moteur fourni : `but-mmi-beziers/babel-moteur`. À venir : le client réseau et Reverb.
 
 Créé le 17 novembre 2026 avec la commande du tuto :
 
@@ -13,34 +13,43 @@ laravel new backend --livewire --pest --no-boost --npm --database=sqlite
 ```bash
 cd backend
 composer install
-npm install
-npm run build
 cp .env.example .env
 php artisan key:generate
-php artisan migrate
+php artisan babel:cle                # avant le seed, qui publie l'empreinte de la clé
+php artisan migrate:fresh --seed     # attention : efface la base si elle existe déjà
+php artisan babel:verifier           # doit finir par « Tout est prêt »
+php artisan test
 ```
 
-Puis la clé du moteur :
+- Le seed crée les comptes `admin@example.com` et `test@example.com` (mot de passe `password`). **À changer avant de rendre le serveur accessible de l'extérieur.**
+- Les tests n'ont besoin ni de `npm`, ni d'un build, ni de la clé du `.env` : `phpunit.xml` a une clé de test, jetable.
+- `composer test` lance Pint, PHPStan puis les tests, comme la CI.
 
-- **Pour développer seul sur sa machine** : `php artisan babel:cle` crée une clé à soi (les adresses donneront d'autres textes que chez les camarades, c'est normal).
-- **Pour la bibliothèque du groupe** (démo, mise en ligne) : tout le monde utilise **la même** ligne `BABEL_KEY=…`, transmise hors de Git (gestionnaire de mots de passe), jamais committée. Ne jamais relancer `babel:cle --force` dessus.
-
-Vérifier :
+Pour voir les pages et le back-office (http://localhost:8000/admin) :
 
 ```bash
-php artisan babel:verifier   # doit finir par « Tout est prêt »
-php artisan db:seed          # données de démo (comptes admin@example.com et test@example.com, mot de passe « password »)
-php artisan test
-composer run dev             # http://localhost:8000
+npm install
+npm run build
+composer run dev
 ```
 
-## Ce que ce dossier devra contenir
+## La clé du moteur
 
-D'après le [cahier des charges](../docs/cahier-des-charges.md) :
+`BABEL_KEY` n'est que dans le `.env`, jamais dans Git. **Chaque étudiant a la sienne.** Une fois des adresses partagées, ne jamais relancer `babel:cle --force` : elles donneraient d'autres textes. La garder dans un gestionnaire de mots de passe, car une clé perdue, c'est une bibliothèque perdue. En production, la recopier telle quelle.
 
-- le moteur, injecté (`Babel\Moteur\Moteur`), jamais construit à la main ;
-- les trois portes : API interne (application web), API publique (réseau), back-office Filament (admin) ;
-- `normaliser` (F3), `valider` (F5), `auHasard` (F7) ;
-- les 14 tables du modèle logique ;
-- les tâches de fond (recherche réseau, contrôle des pairs, textes bannis, conversion des imports) ;
-- les tests Pest.
+## Rejoindre le réseau
+
+Dans le `.env`, **avant** de créer la base :
+
+- `BIBLIOTHEQUE_IDENTIFIANT` : l'identifiant donné par l'annuaire (la valeur d'exemple est à remplacer) ;
+- `BABEL_JETON_RESEAU` : le jeton réseau, remis par la plateforme.
+
+Avant d'ouvrir le serveur avec ngrok : `APP_DEBUG=false`, sinon les erreurs 500 montrent des détails du serveur, et un nouveau mot de passe pour les comptes de démo.
+
+Pour accepter les imports de 10 Mo du contrat, mettre `post_max_size=12M` dans le `php.ini`. La valeur par défaut de PHP est 8 Mo.
+
+## Pour s'y retrouver
+
+- [`docs/fonctionnalites/`](../docs/fonctionnalites/README.md) : une fiche par fonctionnalité ;
+- [fiche 27](../docs/fonctionnalites/27-contrat-api-commun.md) : ce qui suit le contrat, ce qui reste à faire ;
+- [`docs/correspondance-mld.md`](../docs/correspondance-mld.md) : du modèle de données aux tables.

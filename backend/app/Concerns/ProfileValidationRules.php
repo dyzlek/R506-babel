@@ -2,6 +2,7 @@
 
 namespace App\Concerns;
 
+use App\Babel\Contrat;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ trait ProfileValidationRules
     }
 
     /**
-     * Pseudo du MLD (UTILISATEUR.pseudo) : 50 caractères au plus, unique.
+     * Pseudo : 30 caractères au plus (contrat ; la colonne du MLD en accepte 50), unique.
      * La règle unique doublonne l'index de la base pour donner un message d'erreur lisible au lieu d'un 500.
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
@@ -33,7 +34,7 @@ trait ProfileValidationRules
         return [
             'required',
             'string',
-            'max:50',
+            'max:'.Contrat::PSEUDO_MAX,
             $userId === null
                 ? Rule::unique(User::class)
                 : Rule::unique(User::class)->ignore($userId),

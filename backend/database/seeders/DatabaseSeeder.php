@@ -44,8 +44,16 @@ class DatabaseSeeder extends Seeder
             'url_actuelle' => config('app.url'),
             'empreinte_cle' => $moteur->empreinte(),
         ]);
-        $pairs = Bibliotheque::factory()->count(3)->create();
-        $pairs->first()?->update(['etat' => EtatBibliotheque::HorsLigne, 'echecs_consecutifs' => 3]);
+
+        // Les vrais pairs viennent de l'annuaire. Celui-ci ne sert qu'à montrer une page d'ailleurs (M13) et un
+        // texte banni proposé (A7) : hors ligne, donc jamais interrogé, et « .invalid » (RFC 2606) ne mène nulle part.
+        $pair = Bibliotheque::factory()->create([
+            'identifiant' => 'pair-de-demonstration',
+            'nom' => 'Pair de démonstration',
+            'url_actuelle' => 'https://pair-de-demonstration.invalid',
+            'etat' => EtatBibliotheque::HorsLigne,
+            'echecs_consecutifs' => 3,
+        ]);
 
         // Règle 22 : inscriptions ouvertes et quotas de l'API publique (A8, A10), modifiables dans le back-office.
         foreach (Reglage::PAR_DEFAUT as $cle => $valeur) {
@@ -61,7 +69,7 @@ class DatabaseSeeder extends Seeder
         $phrase = Adresse::enregistrer($ici, $moteur->chercher('la bibliotheque de babel', 'exact'));
         $auHasard = Adresse::enregistrer($ici, $hasard->auHasard()); // un hexagone de ~3 000 caractères
         $livre = Adresse::enregistrer($ici, '0-w1-s1-v1'); // un livre entier : seul un lien court le vise
-        $ailleurs = Adresse::factory()->for($pairs->last(), 'bibliotheque')->create(); // page d'un pair (M13)
+        $ailleurs = Adresse::factory()->for($pair, 'bibliotheque')->create(); // page d'un pair (M13)
         $pages = collect([$premiere, $phrase, $auHasard, $ailleurs]);
 
         foreach ($pages as $adresse) {
@@ -99,7 +107,7 @@ class DatabaseSeeder extends Seeder
 
         // Règles 16 et 17 : un texte banni ici (appliqué) et un relevé chez un pair (proposé).
         TexteBanni::factory()->for($ici, 'origine')->create();
-        TexteBanni::factory()->for($pairs->first(), 'origine')
+        TexteBanni::factory()->for($pair, 'origine')
             ->create(['statut' => StatutTexteBanni::Propose, 'decide_le' => null]);
 
         Recherche::factory()->count(3)->for($testeur)->create();

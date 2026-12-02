@@ -2,67 +2,72 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Babel\Validateur;
-use App\Exceptions\ErreurApi;
+use App\Babel\ContextePage;
+use App\Babel\Designation;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ListeRequest;
 use App\Http\Requests\VoterRequest;
+use App\Http\Resources\EtatVoteResource;
+use App\Http\Resources\LotResource;
+use App\Http\Resources\VoteResource;
 use App\Models\Adresse;
-use App\Models\Bibliotheque;
 use App\Models\User;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 use Illuminate\Support\Facades\DB;
 
 /**
- * M7 : voter pour (+1) ou contre (−1) une page. Règle 10 : un vote par membre et par page, la clé
- * composée de la table votes l'impose. Revoter change la valeur, on ne cumule pas.
+ * M7 : voter pour (1) ou contre (−1) une page. Règle 10 : un vote par membre et par page, la clé composée de
+ * la table votes l'impose. Revoter change la valeur, on ne cumule pas.
  *
  * PUT plutôt que POST : on pose « mon vote sur cette page », et le même PUT envoyé deux fois donne le même
- * état (idempotent). DELETE retire mon vote.
+ * état (idempotent). Les deux routes renvoient le score à jour : l'application web n'a rien à relire.
  */
 #[Middleware('auth:sanctum')]
 class VoteController extends Controller
 {
-    public function update(VoterRequest $request, string $adresse, Validateur $validateur): JsonResponse
+    /** Mes votes, du plus récent au plus ancien. */
+    public function index(ListeRequest $request): LotResource
     {
-        $page = $this->page($validateur, $adresse, $request->input('bibliotheque'));
-        $valeur = $request->integer('valeur');
+        $votes = $this->membre($request)->votes()
+            ->with('adresse.bibliotheque')
+            ->latest('created_at')
+            ->orderByDesc('adresse_id') // la table n'a pas d'id : départage deux votes de la même seconde
+            ->paginate($request->taille(), page: $request->lot());
+
+        return new LotResource($votes, VoteResource::class);
+    }
+
+    public function update(VoterRequest $request, string $adresse, Designation $designation): EtatVoteResource
+    {
+        $membre = $this->membre($request);
+        $page = $designation->page($adresse, $request->query('bibliotheque'));
 
         // upsert : UNE requête qui crée la ligne si elle manque, sinon change la valeur (clé composée
         // user_id + adresse_id, règle 10). created_at garde la date du premier vote. On passe par la table
         // et non par la relation : syncWithoutDetaching voudrait dater une colonne updated_at que votes n'a pas.
         DB::table('votes')->upsert(
-            [['user_id' => $this->membre($request)->id, 'adresse_id' => $page->id, 'valeur' => $valeur]],
+            [['user_id' => $membre->id, 'adresse_id' => $page->id, 'valeur' => $request->integer('valeur')]],
             ['user_id', 'adresse_id'],
             ['valeur'],
         );
 
-        return response()->json(['data' => ['adresse' => $adresse, 'valeur' => $valeur]]);
+        return new EtatVoteResource(new ContextePage($page->bibliotheque, $adresse, $membre));
     }
 
-    public function destroy(Request $request, string $adresse, Validateur $validateur): Response
+    /** Sans vote à retirer, la réponse est la même. Et retirer n'enregistre rien : l'adresse est seulement cherchée. */
+    public function destroy(Request $request, string $adresse, Designation $designation): EtatVoteResource
     {
-        $page = $this->page($validateur, $adresse, $request->input('bibliotheque'));
-        $this->membre($request)->pagesVotees()->detach($page->id);
+        $membre = $this->membre($request);
+        $designation->exigerUnePage($adresse);
+        $bibliotheque = $designation->bibliotheque($request->query('bibliotheque'));
 
-        return response()->noContent();
-    }
-
-    /** F5 en mode page (règle 4 : on ne vote pas pour un livre), puis l'adresse enregistrée une fois (règle 2). */
-    private function page(Validateur $validateur, string $adresse, mixed $bibliotheque): Adresse
-    {
-        $resultat = $validateur->validerPage($adresse);
-        if (! $resultat->valide) {
-            throw ErreurApi::depuisValidation($resultat);
+        $page = Adresse::query()->designant($bibliotheque, $adresse)->first();
+        if ($page !== null) {
+            $membre->pagesVotees()->detach($page->id);
         }
 
-        $bibliotheque = is_string($bibliotheque) && $bibliotheque !== ''
-            ? Bibliotheque::query()->where('identifiant', $bibliotheque)->firstOrFail()
-            : Bibliotheque::locale();
-
-        return Adresse::enregistrer($bibliotheque, $adresse);
+        return new EtatVoteResource(new ContextePage($bibliotheque, $adresse, $membre));
     }
 
     private function membre(Request $request): User

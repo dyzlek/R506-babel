@@ -2,13 +2,15 @@
 
 use App\Babel\Validateur;
 use App\Exceptions\ErreurApi;
+use App\Models\User;
 use Babel\Moteur\Moteur;
 use Illuminate\Support\Facades\Route;
 
 // Format commun des erreurs : { "erreurs": [ { "code", "champ", "message" }, … ] }.
 // 422 dès qu'une erreur de forme figure dans la liste, 404 quand il ne reste que ERR_OUT_OF_BOUNDS, 429 pour le quota.
-// Référence : docs/cahier-des-charges.md, livrable 2, « Les codes d'erreur ».
-// Les vraies routes n'existent pas encore (#10, #11) : on déclare des routes de test, dans le groupe « api ».
+// Référence : docs/contrat/openapi.yaml (codes, statuts, champs) et docs/cahier-des-charges.md, livrable 2.
+// Les premiers tests passent par des routes inventées : elles appellent le moteur ou notre validateur sans
+// rien d'autre autour. Les suivants passent par les vraies routes.
 
 beforeEach(function () {
     Route::middleware('api')->prefix('api/essai')->group(function () {
@@ -104,4 +106,40 @@ it('laisse CleInvalide en erreur d\'installation : 500', function () {
 
     expect($reponse->status())->toBe(500)
         ->and($reponse->json('erreurs'))->toBeNull();
+});
+
+describe('les vraies routes', function () {
+    it('répond ERR_NOT_FOUND, et « champ » dit quel paramètre de l\'URL est en cause', function (string $methode, string $chemin, ?string $champ) {
+        $this->actingAs(User::factory()->create(), 'sanctum')
+            ->json($methode, '/api/v1'.$chemin)
+            ->assertNotFound()
+            ->assertJsonCount(1, 'erreurs')
+            ->assertJsonPath('erreurs.0.code', 'ERR_NOT_FOUND')
+            ->assertJsonPath('erreurs.0.champ', $champ);
+    })->with([
+        'un id' => ['GET', '/collections/999', 'id'],
+        'un id du membre' => ['DELETE', '/app/moi/annotations/999', 'id'],
+        'un slug' => ['GET', '/app/liens-courts/abcdefgh', 'slug'],
+        'une route qui n\'existe pas' => ['GET', '/nulle-part', null],
+        'une méthode que la route ne connaît pas' => ['DELETE', '/identite', null],
+    ]);
+
+    it('répond en JSON même si le client ne le demande pas, jamais par une redirection', function () {
+        $this->get('/api/v1/app/moi')
+            ->assertUnauthorized()
+            ->assertHeader('WWW-Authenticate', 'Bearer')
+            ->assertJsonPath('erreurs.0.code', 'ERR_UNAUTHENTICATED');
+        $this->get('/api/v1/nulle-part')->assertNotFound()->assertJsonPath('erreurs.0.code', 'ERR_NOT_FOUND');
+    });
+
+    it('ne révèle pas le nom de nos classes dans un 404', function () {
+        expect($this->getJson('/api/v1/collections/999')->getContent())->not->toContain('Models');
+    });
+
+    it('garde les espaces et les textes vides tels quels : l\'API ne corrige pas ce qu\'elle reçoit', function () {
+        Route::middleware('api')->post('api/essai/recu', fn () => request()->json()->all());
+
+        $corps = ['espaces' => '  a  ', 'vide' => ''];
+        $this->postJson('/api/essai/recu', $corps)->assertOk()->assertExactJson($corps);
+    });
 });

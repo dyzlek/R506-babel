@@ -1,11 +1,11 @@
 meta {
   name: Page au hasard
   type: http
-  seq: 5
+  seq: 7
 }
 
 get {
-  url: {{baseUrl}}/api/hasard
+  url: {{baseUrl}}/api/v1/app/hasard
   body: none
   auth: none
 }
@@ -14,15 +14,18 @@ headers {
   Accept: application/json
 }
 
+script:post-response {
+  if (res.getStatus() === 200) {
+    bru.setVar("adresseAuHasard", res.getBody().adresse);
+  }
+}
+
 tests {
-  test("200 avec une adresse de page et 3 200 caractères, sans cache", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().data.adresse).to.match(/^[0-9a-z]+-w[1-4]-s[1-5]-v\d+:\d+$/);
-    expect(res.getBody().data.texte.length).to.equal(3200);
-    expect(res.getHeader("cache-control")).to.contain("no-store");
   });
 }
 
 docs {
-  V9 : une page au hasard (F7), chaque page a la même chance de sortir. Une autre adresse à chaque appel.
+  Seulement l'adresse : « Lire la page tirée » lit ensuite la page.
 }

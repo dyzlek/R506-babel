@@ -2,29 +2,30 @@
 
 ## Ce qui est fait
 
-Deux **limites nommées**, déclarées dans `AppServiceProvider::configurerLimitesDeDebit()` :
+Les limites sont déclarées dans `AppServiceProvider::configurerLimitesDeDebit()` et utilisées dans `routes/api.php` :
 
-| Nom | Routes | Quota par défaut | Réglage |
+| Nom | Routes | Par défaut | Réglable |
 |---|---|---|---|
-| `api-publique` | tout ce qui est ouvert sans compte : lire une page, chercher, identité, hasard, annotations d'une page, ouvrir un lien court, collections publiques, pages populaires | **60 / minute** | `quota_api_par_minute` |
-| `publications` | en plus, créer un lien court et signaler | **10 / minute** | `quota_publications_par_minute` |
+| `api-publique` | tout ce qui se lit sans compte, avec **un compteur par porte** (réseau, application) | **120 / minute** | oui |
+| `publications` | créer un lien court, signaler | **60 / minute** | oui |
+| `connexion` | se connecter | 5 / minute par email et IP, **et** 30 / minute par IP | non |
+| (inscription) | s'inscrire | 20 / minute | non |
 
-- Les quotas se changent dans le back-office ([21](21-configurer-la-bibliotheque.md)), sans redéployer.
-- On compte **par membre** s'il est connecté, sinon **par adresse IP**.
-- Au-delà : **429 `ERR_TOO_MANY_REQUESTS`** au format commun, avec l'en-tête **`Retry-After`** (traduction déjà faite dans `bootstrap/app.php`).
-- Les anciennes limites provisoires (`throttle:10,1,liens-courts`, `throttle:10,1,signalements`) sont remplacées.
-- `POST /api/tokens` garde sa propre limite fixe (5 / minute) : c'est une protection contre les essais de mots de passe, pas un quota.
+- Les deux premières se changent dans le back-office ([21](21-configurer-la-bibliotheque.md)), **jamais en dessous de 60**, le minimum promis par le contrat. Le formulaire refuse, et `Reglage::quotaApi()` le garantit même si la base contient moins.
+- On compte **par membre** s'il envoie un jeton, sinon **par adresse IP**.
+- Au-delà : **429 `ERR_TOO_MANY_REQUESTS`**, avec l'en-tête **`Retry-After`**.
 
 ## Pourquoi
 
-- **CDC (choix 4 de l'architecture)** : « le reste est protégé par la limite de débit », et « la même limite protège les actions sans compte : création de liens courts et signalements ». D'où un compteur commun aux deux actions qui écrivent.
-- **Deux compteurs plutôt qu'un** : lire beaucoup de pages ne doit pas empêcher de signaler un contenu choquant.
-- **Une limite nommée = un compteur partagé** entre toutes les routes qui l'utilisent. Avec `throttle:60,1`, chaque route aurait son propre compteur (ou un compteur partagé par hasard, comme on l'avait vu à l'issue #22).
-- **Par membre si connecté** : deux membres derrière la même box (même IP) ne se gênent pas.
-- **Une autre bibliothèque a une seule IP** : elle partage un compteur pour tous ses visiteurs. Le quota par défaut (60 / min) lui laisse relayer une recherche réseau. À ajuster quand on verra le trafic réel du réseau (le CDC ne donne aucun chiffre : **choix du groupe**).
-- **Un 429 n'est pas une panne** : pour les autres bibliothèques, un pair qui répond 429 est en ligne mais occupé (CDC, choix 7). Son compteur d'échecs ne bouge pas.
-- **Les routes des membres** (marque-pages, collections…) ne sont pas sous ce quota : elles demandent un compte, donc on sait qui abuserait, et l'admin peut le suspendre.
+- **Au moins 60 par minute et par IP** (contrat) : une bibliothèque n'a qu'une IP pour tous ses visiteurs. Une limite plus basse ferait échouer les recherches réseau des autres.
+- **Un compteur par porte** : naviguer dans l'application web ne doit pas user les 60 requêtes promises aux autres bibliothèques.
+- **Deux quotas, lire et publier** : lire beaucoup de pages ne doit pas empêcher de signaler un contenu choquant.
+- **La vraie IP derrière ngrok.** Derrière un tunnel, toutes les requêtes arrivent de `127.0.0.1` : les dix bibliothèques partageraient **un seul** compteur. `trustProxies(at: ['127.0.0.1', '::1'])` fait lire la vraie adresse dans `X-Forwarded-For`, **mais seulement** si la requête vient de notre machine. Sinon, n'importe qui pourrait inventer cet en-tête et contourner la limite. Deux tests vérifient les deux cas.
+- **Par membre s'il est connecté** : deux membres derrière la même box ne se gênent pas.
+- **Deux compteurs sur la connexion** : le premier protège un compte visé, le second empêche de changer d'email à chaque essai.
+- **Un 429 n'est pas une panne** : un pair qui répond 429 est en ligne mais occupé (CDC, choix 7). Son compteur d'échecs ne bouge pas.
+- **Les routes `/app/moi`** ne sont pas limitées : elles demandent un compte, et l'administrateur peut suspendre celui qui abuse.
 
 ## Tests
 
-`tests/Feature/Api/HistoriqueEtStatistiquesTest.php`, bloc « A10 » (quota lu dans les réglages, 429 + `Retry-After`, compteur par membre, routes des membres hors quota) ; `LiensCourtsTest` et `SignalementsTest` (quota des publications partagé).
+`tests/Feature/Api/HistoriqueEtStatistiquesTest.php`, bloc « A10 » ; `LiensCourtsTest` et `SignalementsTest` (quota partagé) ; `ComptesTest` (connexion) ; `BackOfficeTest` (moins de 60 refusé).

@@ -1,11 +1,11 @@
 meta {
   name: Importer un export
   type: http
-  seq: 13
+  seq: 10
 }
 
 post {
-  url: {{baseUrl}}/api/user/import
+  url: {{baseUrl}}/api/v1/app/moi/import
   body: json
   auth: bearer
 }
@@ -20,15 +20,36 @@ headers {
 
 body:json {
   {
-    "format": "babel-export/1",
-    "marque_pages": [{ "adresse": "0-w1-s1-v1:5", "bibliotheque": "babel-3" }],
+    "format": "babel-export/v1",
+    "exporte_le": "2026-12-01T10:00:00+01:00",
+    "bibliotheque": "babel-9",
+    "profil": {
+      "pseudo": "ada",
+      "email": "ada@example.com",
+      "cree_le": "2026-11-01T10:00:00+01:00"
+    },
+    "marque_pages": [
+      {
+        "bibliotheque": "babel-9",
+        "adresse": "1a-w2-s3-v4:5",
+        "titre": "Venue d'ailleurs",
+        "cree_le": "2026-11-20T10:00:00+01:00"
+      }
+    ],
     "collections": [],
-    "annotations": []
+    "annotations": [],
+    "votes": [],
+    "recherches": [],
+    "liens_courts": []
   }
 }
 
 tests {
-  test("201 avec le rapport", function () {
-    expect(res.getStatus()).to.equal(201);
+  test("statut 202", function () {
+    expect(res.getStatus()).to.equal(202);
   });
+}
+
+docs {
+  Un fichier venu d'une autre bibliothèque : l'adresse garde son origine et reste à convertir. Relancé, le marque-page est fusionné.
 }

@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/signalements
+  url: {{baseUrl}}/api/v1/app/signalements
   body: json
   auth: none
 }
@@ -16,14 +16,23 @@ headers {
 
 body:json {
   {
-    "lien_court": "{{slug}}",
-    "motif": "Test de signalement depuis Bruno"
+    "cible": {
+      "type": "lien_court",
+      "id": "{{slug}}"
+    },
+    "motif": "Essai avec Bruno"
   }
 }
 
 tests {
-  test("201 : un visiteur signale, sans auteur", function () {
+  test("statut 201", function () {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().data.cible.type).to.equal("lien_court");
   });
+  test("statut", function () {
+    expect(res.getBody().statut).to.equal("en_attente");
+  });
+}
+
+docs {
+  À lancer après « Liens courts > Créer vers une page ».
 }

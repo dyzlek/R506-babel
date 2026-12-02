@@ -7,17 +7,17 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Forme de la réponse « page » : c'est le contrat. Les autres bibliothèques lisent ces champs (B1) :
- * renommer un champ ici casse le réseau. À aligner sur le contrat d'API commun dès sa publication.
+ * Schéma Page du contrat : ce que les autres bibliothèques lisent (B1).
  *
  * @property-read Page $resource
  */
 class PageResource extends JsonResource
 {
-    /** @return array{adresse: string, texte: string} */
+    /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
         return [
+            'bibliotheque' => $this->resource->bibliotheque,
             'adresse' => $this->resource->adresse,
             'texte' => $this->resource->texte,
         ];

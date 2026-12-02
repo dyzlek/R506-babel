@@ -5,7 +5,7 @@ meta {
 }
 
 get {
-  url: {{baseUrl}}/api/pages/Ab-w9-s1-v1:01
+  url: {{baseUrl}}/api/v1/pages/Ab-w9-s1-v1:01
   body: none
   auth: none
 }
@@ -15,9 +15,16 @@ headers {
 }
 
 tests {
-  test("422 avec toutes les erreurs au format commun", function () {
+  test("statut 422", function () {
     expect(res.getStatus()).to.equal(422);
-    const codes = res.getBody().erreurs.map((e) => e.code);
-    expect(codes).to.eql(["ERR_INVALID_HEX_CHARS", "ERR_OUT_OF_BOUNDS", "ERR_INVALID_ADDRESS_SYNTAX"]);
+  });
+  test("erreurs.0.code", function () {
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_INVALID_HEX_CHARS");
+  });
+  test("erreurs.1.code", function () {
+    expect(res.getBody().erreurs[1].code).to.equal("ERR_OUT_OF_BOUNDS");
+  });
+  test("erreurs.2.code", function () {
+    expect(res.getBody().erreurs[2].code).to.equal("ERR_INVALID_ADDRESS_SYNTAX");
   });
 }

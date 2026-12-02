@@ -2,9 +2,10 @@
 
 ## Nettoyer les liens courts expirés
 
-- Commande **`php artisan liens-courts:nettoyer`** (`app/Console/Commands/NettoyerLiensCourts.php`) : efface les liens **de visiteurs** dont `expire_le` est passé.
+- Commande **`php artisan liens-courts:nettoyer`** (`app/Console/Commands/NettoyerLiensCourts.php`) : efface les liens **de visiteurs** expirés **depuis plus de 30 jours**.
 - Lancée **chaque nuit** (`routes/console.php`).
-- **Pourquoi** : un lien expiré répond 410 et ne mènera plus jamais nulle part (règle 11). Le garder ne sert à rien. Ses signalements partent avec lui (cascade). Les liens des membres n'expirent pas (`expire_le` nul) et ne sont jamais touchés.
+- **Pourquoi** : un lien expiré ne mènera plus jamais nulle part (règle 11). On ne l'efface pas tout de suite, car le contrat demande de répondre **410** (« a expiré ») et non 404 (« n'existe pas »). Au bout de 30 jours, le garder ne sert plus à rien. Ses signalements partent avec lui (cascade).
+- **Jamais les liens des membres** : le contrat leur permet de choisir une date d'expiration, mais le lien reste à eux, avec son nombre de visites. Avant le 1er décembre, la commande effaçait tous les liens expirés. C'était sans conséquence tant que les liens des membres n'expiraient pas ; c'est devenu un bug avec le contrat, trouvé en relisant la commande. Un test le vérifie.
 
 ## Avatar du back-office dessiné ici
 

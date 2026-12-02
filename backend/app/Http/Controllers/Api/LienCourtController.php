@@ -2,130 +2,184 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Babel\Designation;
 use App\Babel\Moderation;
-use App\Babel\Validateur;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CreerLienCourtRequest;
+use App\Http\Requests\ListeRequest;
+use App\Http\Resources\LienCourtOuvertResource;
 use App\Http\Resources\LienCourtResource;
+use App\Http\Resources\LotResource;
 use App\Models\Adresse;
-use App\Models\Bibliotheque;
 use App\Models\Collection;
 use App\Models\LienCourt;
 use App\Models\User;
+use App\Rules\DateHeure;
+use Babel\Moteur\Moteur;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Routing\Attributes\Controllers\Middleware;
 
 /**
- * Liens courts (V11, V12, règle 11). Routes publiques : un visiteur crée et ouvre des liens.
+ * Liens courts (V11, V12, règle 11). Un visiteur en crée et en ouvre ; seul un membre retrouve les siens.
  */
 class LienCourtController extends Controller
 {
+    /** Mes liens courts, du plus récent au plus ancien, avec leur nombre de visites. */
+    #[Middleware('auth:sanctum')]
+    public function index(ListeRequest $request): LotResource
+    {
+        /** @var User $membre */
+        $membre = $request->user();
+
+        $liens = $membre->liensCourts()
+            ->with('adresse.bibliotheque')
+            ->latest()
+            ->latest('id')
+            ->paginate($request->taille(), page: $request->lot());
+
+        return new LotResource($liens, LienCourtResource::class);
+    }
+
     /**
-     * V11 : créer un lien court vers une page, un livre entier ou une collection publique. 201.
+     * V11 : créer un lien court vers une page, un livre entier ou une collection. 201.
      *
-     * Connecté (session du front ou jeton) : le lien a un auteur et n'expire pas. Sinon : pas d'auteur,
-     * et il expire au bout de 30 jours (config bibliotheque.jours_avant_expiration_lien_visiteur).
-     * auth('sanctum') et pas le middleware auth:sanctum : la route accepte aussi les visiteurs.
+     * user('sanctum'), et pas le middleware auth:sanctum : la route accepte aussi les visiteurs.
      */
-    public function store(CreerLienCourtRequest $request, Validateur $validateur, Moderation $moderation): LienCourtResource
+    public function store(CreerLienCourtRequest $request, Designation $designation, Moderation $moderation, Moteur $moteur): LienCourtResource
     {
         /** @var User|null $auteur */
-        $auteur = auth('sanctum')->user();
+        $auteur = $request->user('sanctum');
+        $passage = $request->validated('passage');
 
-        $lien = new LienCourt(['passage' => $request->input('passage')]);
+        $lien = new LienCourt([
+            'passage' => $passage,
+            'expire_le' => $this->expiration($request->validated('expire_le'), $auteur),
+        ]);
+        $lien->user()->associate($auteur);
 
-        if ($request->filled('adresse')) {
-            $lien->adresse()->associate($this->adresseVisee($request, $validateur));
+        if ($request->validated('cible.type') === 'adresse') {
+            $adresse = $designation->pageOuLivre($request->validated('cible.adresse'), $request->validated('cible.bibliotheque'));
+            if ($passage !== null) {
+                $this->verifierLePassage($passage, $adresse, $moteur);
+            }
+            $lien->adresse()->associate($adresse);
         } else {
-            $lien->collection()->associate($this->collectionVisee($request->integer('collection')));
-        }
-
-        if ($auteur !== null) {
-            $lien->user()->associate($auteur);
-        } else {
-            $lien->expire_le = now()->addDays(config()->integer('bibliotheque.jours_avant_expiration_lien_visiteur'));
+            if ($passage !== null) {
+                throw ErreurApi::parametre('passage', 'Un passage ne va qu\'avec une page, pas avec une collection.');
+            }
+            $lien->collection()->associate($this->collectionVisee($request->validated('cible.id'), $auteur));
         }
 
         $this->enregistrerAvecUnSlugLibre($lien);
 
         // Étapes 3 et 4 de la modération : la page (ou les 410 pages du livre) est lue et comparée aux textes
-        // bannis appliqués. Le passage figure dans la page : la vérification de la page le couvre.
+        // bannis appliqués. Si elle en contient un, le lien existe, mais ne s'ouvre pas pour les autres.
+        $lien->load('adresse.bibliotheque');
         if ($lien->adresse !== null) {
             $moderation->verifierAvantPublication($lien->adresse);
         }
 
-        return new LienCourtResource($lien->load('adresse.bibliotheque', 'collection'));
+        return new LienCourtResource($lien);
     }
 
     /**
      * V12 : ouvrir un lien court. Chaque ouverture compte une visite (A11 : pages les plus partagées).
-     * Inconnu : 404. Expiré ou masqué : 410, chacun avec son code, pour un message clair dans le front.
+     *
+     * Inconnu, masqué, ou cible cachée : la même réponse 404, pour ne rien laisser deviner. Expiré : 410.
+     * La visibilité passe avant l'expiration : un lien masqué ne révèle pas qu'il a existé.
      */
-    public function show(string $slug): LienCourtResource
+    public function show(Request $request, string $slug): LienCourtOuvertResource
     {
-        $lien = LienCourt::query()->with('adresse.bibliotheque', 'collection')->where('slug', $slug)->first();
+        $lien = LienCourt::query()
+            ->with(['adresse.bibliotheque', 'collection.pagesMontrees.bibliotheque'])
+            ->where('slug', $slug)
+            ->first();
 
-        if ($lien === null) {
-            throw new ErreurApi([['code' => 'ERR_LINK_NOT_FOUND', 'champ' => 'slug', 'message' => 'Ce lien court n\'existe pas.']]);
+        /** @var User|null $lecteur */
+        $lecteur = $request->user('sanctum');
+
+        if ($lien === null || ! $lien->estVisiblePar($lecteur)) {
+            throw ErreurApi::introuvable('slug');
         }
         if ($lien->estExpire()) {
-            throw new ErreurApi([['code' => 'ERR_LINK_EXPIRED', 'champ' => 'slug', 'message' => 'Ce lien court a expiré.']]);
-        }
-        if ($lien->estMasque()) {
-            throw new ErreurApi([['code' => 'ERR_LINK_HIDDEN', 'champ' => 'slug', 'message' => 'Ce lien court a été retiré par la modération.']]);
-        }
-        // V18 : un membre ne revoit pas un lien qu'il a signalé, quelle que soit la décision de l'administrateur.
-        // Pour lui seul : les autres l'ouvrent toujours. Même code (le lien lui est caché), autre message.
-        /** @var User|null $membre */
-        $membre = auth('sanctum')->user();
-        if ($lien->estSignalePar($membre)) {
-            throw new ErreurApi([['code' => 'ERR_LINK_HIDDEN', 'champ' => 'slug', 'message' => 'Vous avez signalé ce lien court.']]);
+            throw ErreurApi::une('ERR_SHORT_LINK_EXPIRED', 'slug', 'Ce lien court a expiré.');
         }
 
         // increment() : un seul UPDATE … SET visites = visites + 1 en SQL. Deux visites simultanées comptent
         // bien pour deux, ce qui ne serait pas le cas avec « lire la valeur, ajouter 1 en PHP, enregistrer ».
         $lien->increment('visites');
 
-        return new LienCourtResource($lien);
+        return new LienCourtOuvertResource($lien);
+    }
+
+    /** Supprimer un de ses liens. 204. Celui d'un autre membre ou d'un visiteur : 404, on ne cherche que dans les siens. */
+    #[Middleware('auth:sanctum')]
+    public function destroy(Request $request, string $slug): Response
+    {
+        /** @var User $membre */
+        $membre = $request->user();
+        $membre->liensCourts()->where('slug', $slug)->firstOrFail()->delete();
+
+        return response()->noContent();
     }
 
     /**
-     * Une page ou un livre (règle 4 : seul un lien court peut viser un livre), d'ici ou d'une autre
-     * bibliothèque connue (M13). F5 décide, avec les codes ERR_… du cahier des charges.
+     * Règle 11 : sans compte, un lien expire toujours, au plus tard après la durée maximale (choisie par la
+     * bibliothèque). Un membre choisit, ou laisse vide : son lien n'expire pas.
      */
-    private function adresseVisee(CreerLienCourtRequest $request, Validateur $validateur): Adresse
+    private function expiration(?string $demandee, ?User $auteur): ?CarbonImmutable
     {
-        $ecriture = $request->string('adresse')->toString();
-
-        $resultat = $validateur->valider($ecriture);
-        if (! $resultat->valide) {
-            throw ErreurApi::depuisValidation($resultat);
-        }
-        if ($resultat->niveau === 'livre' && $request->filled('passage')) {
-            throw ValidationException::withMessages(['passage' => 'Un passage ne va qu\'avec une page, pas avec un livre entier.']);
+        $date = $demandee === null ? null : DateHeure::lire($demandee);
+        if ($auteur !== null) {
+            return $date;
         }
 
-        $bibliotheque = $request->filled('bibliotheque')
-            ? Bibliotheque::query()->where('identifiant', $request->string('bibliotheque')->toString())->firstOrFail()
-            : Bibliotheque::locale();
+        $jours = config()->integer('bibliotheque.jours_avant_expiration_lien_visiteur');
+        $maximum = CarbonImmutable::now()->addDays($jours);
+        if ($date !== null && $date->greaterThan($maximum)) {
+            throw ErreurApi::parametre('expire_le', "Sans compte, un lien court dure au plus $jours jours.");
+        }
 
-        return Adresse::enregistrer($bibliotheque, $ecriture);
+        return $date ?? $maximum;
     }
 
     /**
-     * Seule une collection publique et visible se partage : un lien est public, il ne doit pas ouvrir une
-     * collection privée. Même message si elle n'existe pas : on ne révèle pas qu'une collection privée existe.
+     * Le passage figure-t-il dans la page ? La même recherche exacte que localiser (F4) dans l'application
+     * web : si elle échouait, il n'y aurait rien à surligner.
      */
-    private function collectionVisee(int $id): Collection
+    private function verifierLePassage(string $passage, Adresse $adresse, Moteur $moteur): void
     {
-        $collection = Collection::query()->whereKey($id)->where('est_publique', true)->whereNull('masque_le')->first();
-
-        if ($collection === null) {
-            throw ValidationException::withMessages(['collection' => 'Aucune collection publique ne porte ce numéro.']);
+        if ($adresse->estUnLivre()) {
+            throw ErreurApi::parametre('passage', 'Un passage ne va qu\'avec une page, pas avec un livre entier.');
         }
 
-        return $collection;
+        // À FAIRE avec le client réseau (#34) : lire aussi la page d'une autre bibliothèque pour y vérifier le
+        // passage. D'ici là, on ne vérifie que nos pages : le moteur d'ici ne donne pas les textes des autres.
+        if ($adresse->bibliotheque->est_locale && ! str_contains($moteur->lire($adresse->ecriture()), $passage)) {
+            throw ErreurApi::parametre('passage', 'Ce passage ne figure pas dans la page.');
+        }
+    }
+
+    /**
+     * Une collection que tout le monde peut voir, ou une des siennes. Sinon, la même réponse que si elle
+     * n'existait pas : on ne révèle pas qu'une collection privée existe.
+     */
+    private function collectionVisee(string $id, ?User $auteur): Collection
+    {
+        return Collection::query()
+            ->whereKey($id)
+            ->where(function (Builder $q) use ($auteur): void {
+                $q->where(fn (Builder $publiques) => $publiques->visibles());
+                if ($auteur !== null) {
+                    $q->orWhere('user_id', $auteur->id);
+                }
+            })
+            ->first() ?? throw ErreurApi::introuvable('id');
     }
 
     /**

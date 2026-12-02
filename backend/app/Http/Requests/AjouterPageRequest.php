@@ -2,15 +2,18 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\DesigneUnePage;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
- * POST /api/collections/{id}/pages (M4, M13) : ajouter une page à la fin. Même forme qu'un marque-page ;
- * l'adresse elle-même est vérifiée par F5 dans le contrôleur (codes ERR_… du cahier des charges).
+ * M4 · M13 : ranger une page, d'ici ou d'ailleurs, dans une collection. Sans « position », elle va à la fin.
+ * La position la plus grande permise dépend de la collection : elle est vérifiée dans le contrôleur.
  */
 class AjouterPageRequest extends FormRequest
 {
+    use DesigneUnePage;
+
+    /** Le droit (c'est bien sa collection) est vérifié par CollectionPolicy. */
     public function authorize(): bool
     {
         return true;
@@ -20,8 +23,8 @@ class AjouterPageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'adresse' => ['required', 'string'],
-            'bibliotheque' => ['nullable', 'string', Rule::exists('bibliotheques', 'identifiant')],
+            ...$this->reglesDeLaPage(),
+            'position' => ['filled', 'integer:strict', 'min:1'],
         ];
     }
 }

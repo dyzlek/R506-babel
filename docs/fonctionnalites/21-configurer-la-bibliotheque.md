@@ -19,9 +19,10 @@ Où chaque valeur est rangée (règle 22) :
 Autres changements :
 
 - `Bibliotheque::locale()` **crée la ligne locale au premier besoin** à partir de `config/bibliotheque.php`. Ensuite, c'est la base qui fait foi.
-- `IdentiteLocale` lit cette ligne : `GET /api/identite` publie le nom choisi dans le back-office ([07](07-identite.md)).
+- `IdentiteLocale` lit cette ligne : `GET /api/v1/identite` publie le nom choisi dans le back-office ([07](07-identite.md)).
 - `Reglage::ecrire()`, `Reglage::valeur()` avec des valeurs par défaut (`Reglage::PAR_DEFAUT`) et un **cache** vidé à chaque enregistrement (événements `saved` et `deleted` du modèle).
-- Inscriptions fermées : `POST /register` répond 403 `ERR_REGISTRATION_CLOSED`. Ça existait déjà, le réglage est maintenant modifiable.
+- Inscriptions fermées : `POST /api/v1/app/auth/inscription` répond 403 `ERR_REGISTRATION_CLOSED`, comme l'inscription des pages Blade et celle par GitHub.
+- Les quotas ne descendent **jamais sous 60 par minute**, le minimum du contrat ([22](22-limite-de-debit.md)).
 
 ## Pourquoi
 

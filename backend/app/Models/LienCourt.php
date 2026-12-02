@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class LienCourt extends Model
 {
     /** @use HasFactory<LienCourtFactory> */
-    use HasFactory, Signalable; // signalements(), nonSignalesPar(), estSignalePar() : V17, V18
+    use HasFactory, Signalable; // signalements(), signalementDe() : V17, V18
 
     const UPDATED_AT = null;
 
@@ -88,15 +88,27 @@ class LienCourt extends Model
     }
 
     /**
-     * On ne montre plus le lien au public (règles 14 et 18) : il est masqué, ou sa cible l'est. Une page
-     * n'est jamais masquée, mais un lien vers une page qui contient un texte banni appliqué ne la montre
-     * plus. Les relations adresse et collection doivent être chargées (with / load) : pas de requête cachée.
+     * Ce lecteur (null : un visiteur) peut-il ouvrir le lien ? Un lien masqué par un administrateur ne
+     * s'ouvre pour personne (règle 14). Si c'est sa cible qui est cachée (page qui contient un texte banni
+     * appliqué, collection privée ou masquée), il « ne s'ouvre pas pour les autres » : son auteur, si.
+     *
+     * Exception : la collection privée d'un AUTRE membre. Avoir créé le lien quand elle était publique ne
+     * donne aucun droit sur elle. Les relations adresse et collection doivent être chargées.
      */
-    public function estMasque(): bool
+    public function estVisiblePar(?User $lecteur): bool
     {
-        return $this->masque_le !== null
-            || $this->adresse?->texte_banni_id !== null
-            || ($this->collection !== null && ($this->collection->masque_le !== null || ! $this->collection->est_publique));
+        if ($this->masque_le !== null) {
+            return false;
+        }
+
+        $estAuteur = $lecteur !== null && $this->user_id === $lecteur->id;
+
+        if ($this->collection !== null) {
+            return ($this->collection->est_publique && $this->collection->masque_le === null)
+                || ($estAuteur && $this->collection->user_id === $lecteur->id);
+        }
+
+        return $estAuteur || $this->adresse?->texte_banni_id === null;
     }
 
     /** @return BelongsTo<User, $this> */

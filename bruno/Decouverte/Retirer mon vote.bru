@@ -5,7 +5,7 @@ meta {
 }
 
 delete {
-  url: {{baseUrl}}/api/pages/0-w1-s1-v1:1/vote
+  url: {{baseUrl}}/api/v1/app/pages/0-w1-s1-v1:1/vote
   body: none
   auth: bearer
 }
@@ -19,7 +19,10 @@ headers {
 }
 
 tests {
-  test("204", function () {
-    expect(res.getStatus()).to.equal(204);
+  test("statut 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("mon_vote", function () {
+    expect(res.getBody().mon_vote).to.equal(null);
   });
 }

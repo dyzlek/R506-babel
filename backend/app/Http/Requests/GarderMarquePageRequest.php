@@ -2,16 +2,17 @@
 
 namespace App\Http\Requests;
 
+use App\Babel\Contrat;
+use App\Http\Requests\Concerns\DesigneUnePage;
+use App\Rules\Texte;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
-/**
- * POST /api/marque-pages (M2, M13). La forme de la requête seulement ; l'adresse elle-même est
- * vérifiée par F5 dans le contrôleur, pour répondre avec les codes ERR_… du cahier des charges.
- */
+/** M2 · M13 : garder une page, d'ici ou d'ailleurs, avec un titre facultatif. */
 class GarderMarquePageRequest extends FormRequest
 {
-    /** Tout membre connecté peut garder une page : auth:sanctum suffit, pas de règle en plus. */
+    use DesigneUnePage;
+
+    /** Tout membre connecté peut garder une page : auth:sanctum suffit. */
     public function authorize(): bool
     {
         return true;
@@ -21,11 +22,8 @@ class GarderMarquePageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'adresse' => ['required', 'string'],
-            // M13 : l'identifiant d'une bibliothèque du réseau (la nôtre si absent). Elle doit être connue :
-            // une ligne de BIBLIOTHEQUE, remplie par l'annuaire (milestone 3).
-            'bibliotheque' => ['nullable', 'string', Rule::exists('bibliotheques', 'identifiant')],
-            'titre' => ['nullable', 'string', 'max:120'],
+            ...$this->reglesDeLaPage(),
+            'titre' => ['nullable', new Texte(Contrat::TITRE_MARQUE_PAGE_MAX)],
         ];
     }
 }

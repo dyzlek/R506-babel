@@ -1,11 +1,11 @@
 meta {
   name: Mauvais mot de passe
   type: http
-  seq: 3
+  seq: 2
 }
 
 post {
-  url: {{baseUrl}}/api/tokens
+  url: {{baseUrl}}/api/v1/app/auth/connexion
   body: json
   auth: none
 }
@@ -17,14 +17,19 @@ headers {
 body:json {
   {
     "email": "test@example.com",
-    "password": "faux",
-    "nom": "bruno"
+    "mot_de_passe": "faux"
   }
 }
 
 tests {
-  test("401 avec un message vague au format commun", function () {
+  test("statut 401", function () {
     expect(res.getStatus()).to.equal(401);
+  });
+  test("erreurs.0.code", function () {
     expect(res.getBody().erreurs[0].code).to.equal("ERR_INVALID_CREDENTIALS");
   });
+}
+
+docs {
+  Le même refus si l'email n'existe pas.
 }

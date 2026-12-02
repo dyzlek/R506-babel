@@ -5,9 +5,13 @@ meta {
 }
 
 post {
-  url: {{baseUrl}}/api/liens-courts
+  url: {{baseUrl}}/api/v1/app/liens-courts
   body: json
-  auth: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{jeton}}
 }
 
 headers {
@@ -16,14 +20,27 @@ headers {
 
 body:json {
   {
-    "adresse": "0-w1-s1-v1"
+    "cible": {
+      "type": "adresse",
+      "adresse": "0-w1-s1-v1"
+    }
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("monSlug", res.getBody().slug);
   }
 }
 
 tests {
-  test("201 : un livre s'ouvre sur sa page 1", function () {
+  test("statut 201", function () {
     expect(res.getStatus()).to.equal(201);
-    expect(res.getBody().data.type).to.equal("livre");
-    expect(res.getBody().data.ouvrir).to.equal("0-w1-s1-v1:1");
+  });
+  test("cible.niveau", function () {
+    expect(res.getBody().cible.niveau).to.equal("livre");
+  });
+  test("expire_le", function () {
+    expect(res.getBody().expire_le).to.equal(null);
   });
 }

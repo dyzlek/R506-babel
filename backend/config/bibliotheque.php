@@ -1,29 +1,33 @@
 <?php
 
 /*
-| Identité de notre bibliothèque (B6), publiée sur GET /api/identite.
+| Notre bibliothèque dans le réseau.
 |
-| PROVISOIRE : le cahier des charges range le nom et la description sur la ligne locale de la table
-| BIBLIOTHEQUE (est_locale = vrai), modifiable par l'administrateur (A8). Tant que cette table n'existe pas
-| (milestone 2, nom des tables à trancher dans l'issue #1), on les lit ici. Seule App\Babel\IdentiteLocale
-| devra changer.
+| L'identifiant, le nom et la description ne servent qu'à créer la ligne locale de la table BIBLIOTHEQUE
+| (Bibliotheque::locale()). Ensuite, la base fait foi : l'administrateur y change le nom et la description (A8).
 |
-| Rien de secret ici : la clé du moteur reste dans BABEL_KEY, seule son empreinte est publiée.
+| env() seulement dans ce dossier : après « php artisan config:cache », il renvoie null partout ailleurs.
+| La clé du moteur n'est pas ici : elle reste dans BABEL_KEY, et seule son empreinte est publiée.
 */
 
 return [
-    // Identifiant stable sur le réseau (40 caractères au plus) : à remplacer par celui remis par la plateforme.
+    // Identifiant stable, donné par l'annuaire (2 à 32 caractères). Chaque étudiant a le sien : cette valeur
+    // de départ est à remplacer dans le .env AVANT de créer la base.
     'identifiant' => env('BIBLIOTHEQUE_IDENTIFIANT', 'babel-3'),
 
     'nom' => env('BIBLIOTHEQUE_NOM', env('APP_NAME', 'Bibliothèque de Babel')),
 
     'description' => env('BIBLIOTHEQUE_DESCRIPTION'),
 
-    // Règle 11 : un lien court créé sans compte expire obligatoirement. Le CDC ne fixe pas la durée :
-    // choix du groupe (issue #21), 30 jours.
-    // A6 · B5 : jeton réseau, commun aux dix bibliothèques, remis par la plateforme. Seulement dans le .env,
-    // jamais dans le dépôt ni en base. Vide : la route des textes bannis refuse tout le monde.
+    // Adresse publique de notre application web, publiée dans l'identité pour que les pairs puissent y
+    // renvoyer (V16, V21). Vide : null dans la réponse, nous n'en avons pas en ligne.
+    'application_web' => env('BIBLIOTHEQUE_APPLICATION_WEB') ?: null,
+
+    // A6 · B5 : jeton réseau, commun à toutes les bibliothèques, remis par la plateforme. Seulement dans le
+    // .env, jamais dans le dépôt ni en base. Vide : la route des textes bannis refuse tout le monde.
     'jeton_reseau' => env('BABEL_JETON_RESEAU'),
 
+    // Règle 11 : un lien court créé sans compte expire toujours. C'est la durée maximale, au choix de chaque
+    // bibliothèque : 30 jours (issue #21).
     'jours_avant_expiration_lien_visiteur' => (int) env('LIEN_VISITEUR_JOURS', 30),
 ];

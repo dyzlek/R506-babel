@@ -2,15 +2,16 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Annotation;
+use App\Babel\Contrat;
+use App\Http\Requests\Concerns\ModifieAuMoinsUnChamp;
 use Illuminate\Foundation\Http\FormRequest;
 
-/**
- * PATCH /api/annotations/{id} (M6) : changer le texte et/ou la visibilité. La page annotée ne
- * change pas (on supprime et on recrée). Le droit est vérifié par AnnotationPolicy.
- */
+/** M6 : changer le texte ou la visibilité. La page annotée ne change pas (on supprime, puis on recrée). */
 class ModifierAnnotationRequest extends FormRequest
 {
+    use ModifieAuMoinsUnChamp;
+
+    /** Le droit (c'est bien la sienne) est vérifié par AnnotationPolicy. */
     public function authorize(): bool
     {
         return true;
@@ -20,8 +21,8 @@ class ModifierAnnotationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'contenu' => ['sometimes', 'required', 'string', 'max:'.Annotation::LONGUEUR_MAX],
-            'est_publique' => ['sometimes', 'boolean'],
+            'contenu' => ['filled', 'string', 'max:'.Contrat::ANNOTATION_MAX],
+            'est_publique' => ['filled', 'boolean:strict'],
         ];
     }
 }

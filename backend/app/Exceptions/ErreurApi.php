@@ -6,54 +6,93 @@ use App\Babel\ResultatValidation;
 use Babel\Moteur\Erreur\ErreurMoteur;
 use Exception;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Une réponse d'erreur au format commun : { "erreurs": [ { "code", "champ", "message" }, … ] }.
+ * Une réponse d'erreur au format du contrat : { "erreurs": [ { "code", "champ", "message" }, … ] }.
  *
- * Toutes les bibliothèques répondent une erreur sous la même forme ; le nom de la clé « erreurs »
- * reste à confirmer par le contrat d'API commun : c'est le seul endroit à changer.
- * Référence : docs/cahier-des-charges.md, livrable 2, « Les codes d'erreur ».
+ * Toutes les bibliothèques répondent une erreur sous la même forme. Le code et le champ font partie du
+ * contrat (docs/contrat/openapi.yaml, « La forme des erreurs » et CodeErreur) ; le message est libre.
  *
- * Exception « rendable » : Laravel appelle render() tout seul. Un contrôleur n'a qu'à la lancer.
+ * Exception « rendable » : Laravel appelle render() tout seul. Un contrôleur n'a qu'à la lancer. Les
+ * exceptions de Laravel (validation, 401, 404, quota) sont traduites dans bootstrap/app.php.
  */
 final class ErreurApi extends Exception
 {
     /**
-     * Statut HTTP de chaque code. Un code absent (ERR_INVALID_ALPHABET, ERR_LIBRARY_LIMIT…)
-     * n'est pas une erreur du client : il ne doit jamais arriver jusqu'à une réponse.
+     * Le statut HTTP de chaque code : les 21 codes du contrat, pas un de plus. Un code absent
+     * (ERR_INVALID_ALPHABET, ERR_LIBRARY_LIMIT…) n'est pas une erreur du client : il ne doit jamais
+     * arriver jusqu'à une réponse.
      */
     private const STATUTS = [
+        // Adresses et recherche : les codes du moteur (F1, F2) et de valider (F5).
         'ERR_INVALID_ADDRESS_SYNTAX' => 422,
         'ERR_INVALID_HEX_CHARS' => 422,
+        'ERR_OUT_OF_BOUNDS' => 404, // seul dans la liste, sinon 422 : voir statut()
         'ERR_EMPTY_QUERY' => 422,
         'ERR_TEXT_TOO_LONG' => 422,
         'ERR_UNKNOWN_MODE' => 422,
         'ERR_INVALID_PAGE_LENGTH' => 422,
-        'ERR_OUT_OF_BOUNDS' => 404,
-        'ERR_TOO_MANY_REQUESTS' => 429,
-        // Comptes (issue #16). Codes provisoires : le cahier des charges renvoie leurs noms au contrat
-        // d'API commun (« inscriptions fermées, accès refusé… »).
+        // Requêtes et ressources.
+        'ERR_INVALID_PARAMETER' => 422,
+        'ERR_INVALID_IMPORT' => 422,
+        'ERR_NOT_FOUND' => 404,
+        'ERR_UNKNOWN_LIBRARY' => 404,
+        'ERR_SHORT_LINK_EXPIRED' => 410, // Gone : le lien a existé, il ne mène plus nulle part
+        'ERR_ALREADY_EXISTS' => 409, // Conflict : la requête est bien formée, mais contredit l'état actuel
+        // Comptes et jetons.
+        'ERR_UNAUTHENTICATED' => 401,
         'ERR_INVALID_CREDENTIALS' => 401,
-        'ERR_REGISTRATION_CLOSED' => 403,
-        // Marque-pages (issue #18, règle 7). 409 Conflict : la requête est bien formée, mais elle contredit
-        // l'état actuel (la page est déjà gardée). Code provisoire, comme les deux précédents.
-        'ERR_ALREADY_BOOKMARKED' => 409,
-        // Liens courts (issue #21, V12). Le CDC annonce ces trois cas sans les nommer (« lien court inconnu,
-        // expiré ou masqué »). 410 Gone : le lien a existé mais ne mène plus nulle part, à la différence de 404.
-        'ERR_LINK_NOT_FOUND' => 404,
-        'ERR_LINK_EXPIRED' => 410,
-        'ERR_LINK_HIDDEN' => 410,
-        // Signalements (issue #22). Un membre ne signale qu'une fois le même contenu (choix du groupe).
-        'ERR_ALREADY_REPORTED' => 409,
-        // Textes bannis (issue #35). Jeton réseau absent ou faux sur la route des textes bannis (B5).
         'ERR_INVALID_NETWORK_TOKEN' => 401,
+        'ERR_ACCOUNT_SUSPENDED' => 403,
+        'ERR_REGISTRATION_CLOSED' => 403,
+        // Quota et réseau.
+        'ERR_TOO_MANY_REQUESTS' => 429,
+        'ERR_PEER_UNREACHABLE' => 502,
+        'ERR_PEER_BUSY' => 503,
     ];
 
-    /** @param  list<array{code: string, champ: ?string, message: string}>  $erreurs */
-    public function __construct(public readonly array $erreurs)
-    {
+    /**
+     * @param  list<array{code: string, champ: ?string, message: string}>  $erreurs
+     * @param  array<string, string>  $entetes  par exemple Retry-After pour un 429, ou WWW-Authenticate pour un 401
+     */
+    public function __construct(
+        public readonly array $erreurs,
+        private readonly array $entetes = [],
+    ) {
         // Le message de l'exception reste générique : il peut finir dans les logs, jamais l'entrée du client.
         parent::__construct('Erreur renvoyée au client');
+    }
+
+    /**
+     * Le cas le plus courant : une seule erreur.
+     *
+     * @param  array<string, string>  $entetes
+     */
+    public static function une(string $code, ?string $champ, string $message, array $entetes = []): self
+    {
+        return new self([['code' => $code, 'champ' => $champ, 'message' => $message]], $entetes);
+    }
+
+    /** Un champ ou un paramètre refusé (422), quand une règle de validation de Laravel ne suffit pas. */
+    public static function parametre(?string $champ, string $message): self
+    {
+        return self::une('ERR_INVALID_PARAMETER', $champ, $message);
+    }
+
+    /**
+     * Ressource inconnue, privée, masquée ou d'un autre membre : toujours la même réponse (404), pour ne
+     * rien laisser deviner.
+     */
+    public static function introuvable(?string $champ = null): self
+    {
+        return self::une('ERR_NOT_FOUND', $champ, 'Cette ressource n\'existe pas.');
+    }
+
+    /** Jeton de session absent, invalide ou révoqué. */
+    public static function nonConnecte(): self
+    {
+        return self::une('ERR_UNAUTHENTICATED', null, 'Connectez-vous pour continuer.', ['WWW-Authenticate' => 'Bearer']);
     }
 
     public static function depuisMoteur(ErreurMoteur $erreur): self
@@ -64,6 +103,34 @@ final class ErreurApi extends Exception
     public static function depuisValidation(ResultatValidation $resultat): self
     {
         return new self($resultat->erreurs);
+    }
+
+    /**
+     * Les erreurs de validation de Laravel ({ message, errors }) au format du contrat : toutes d'un coup,
+     * une par champ, avec le code ERR_INVALID_PARAMETER.
+     */
+    public static function depuisLaravel(ValidationException $exception): self
+    {
+        $erreurs = [];
+        foreach ($exception->errors() as $champ => $messages) {
+            $champ = (string) $champ;
+
+            // « cible » absente entraîne aussi « cible.type » absent : une seule erreur suffit, sur le parent.
+            foreach (array_keys($erreurs) as $refuse) {
+                if (str_starts_with($champ, $refuse.'.')) {
+                    continue 2;
+                }
+            }
+
+            $erreurs[$champ] = [
+                'code' => 'ERR_INVALID_PARAMETER',
+                // Laravel écrit « pages.3.adresse », le contrat « pages[3].adresse ».
+                'champ' => preg_replace('/\.(\d+)/', '[$1]', $champ),
+                'message' => $messages[0],
+            ];
+        }
+
+        return new self(array_values($erreurs));
     }
 
     /**
@@ -88,8 +155,7 @@ final class ErreurApi extends Exception
         return $this->reponse();
     }
 
-    /** @param  array<string, string>  $entetes  par exemple Retry-After pour un 429 */
-    public function reponse(array $entetes = []): ?JsonResponse
+    public function reponse(): ?JsonResponse
     {
         $statut = $this->statut();
         if ($statut === null) {
@@ -103,6 +169,6 @@ final class ErreurApi extends Exception
             'message' => $erreur['message'],
         ], $this->erreurs);
 
-        return response()->json(['erreurs' => $erreurs], $statut, $entetes);
+        return response()->json(['erreurs' => $erreurs], $statut, $this->entetes);
     }
 }

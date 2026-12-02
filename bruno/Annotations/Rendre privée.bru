@@ -5,7 +5,7 @@ meta {
 }
 
 patch {
-  url: {{baseUrl}}/api/annotations/{{annotationId}}
+  url: {{baseUrl}}/api/v1/app/moi/annotations/{{annotationId}}
   body: json
   auth: bearer
 }
@@ -25,8 +25,10 @@ body:json {
 }
 
 tests {
-  test("200, privée", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().data.est_publique).to.equal(false);
+  });
+  test("est_publique", function () {
+    expect(res.getBody().est_publique).to.equal(false);
   });
 }

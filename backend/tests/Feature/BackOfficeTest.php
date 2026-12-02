@@ -59,11 +59,14 @@ describe('A1 · A2 · A3 : les comptes', function () {
             ->and($this->membre->tokens()->count())->toBe(0)
             ->and(DB::table('sessions')->where('user_id', $this->membre->id)->count())->toBe(0);
 
-        $this->postJson('/api/tokens', ['email' => $this->membre->email, 'password' => 'password', 'nom' => 'x'])
-            ->assertUnauthorized();
+        $connecter = fn () => $this->postJson('/api/v1/app/auth/connexion', [
+            'email' => $this->membre->email,
+            'mot_de_passe' => 'password',
+        ]);
+        $connecter()->assertForbidden()->assertJsonPath('erreurs.0.code', 'ERR_ACCOUNT_SUSPENDED');
 
         $this->membre->retablir();
-        expect($this->membre->fresh()?->estSuspendu())->toBeFalse();
+        $connecter()->assertOk();
     });
 
     test('A3 promouvoir fait un admin', function () {
@@ -163,7 +166,7 @@ describe('A4 : la file des signalements', function () {
         $adresse = $annotation->load('adresse')->adresse->ecriture();
         Signalement::factory()->for($annotation)->create()->masquerContenu($this->admin);
 
-        $this->getJson("/api/pages/{$adresse}/annotations")->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/app/pages/{$adresse}")->assertOk()->assertJsonPath('annotations', []);
     });
 });
 
@@ -178,7 +181,7 @@ describe('A8 · A10 : configurer ma bibliothèque', function () {
                 'description' => 'Toutes les pages possibles.',
                 'inscriptions_ouvertes' => false,
                 'quota_api' => 120,
-                'quota_publications' => 5,
+                'quota_publications' => 90,
             ])
             ->call('save')
             ->assertHasNoFormErrors();
@@ -186,16 +189,25 @@ describe('A8 · A10 : configurer ma bibliothèque', function () {
         expect($this->ici->fresh()?->nom)->toBe('La bibliothèque du groupe 3')
             ->and(Reglage::inscriptionsOuvertes())->toBeFalse()
             ->and(Reglage::quotaApi())->toBe(120)
-            ->and(Reglage::quotaPublications())->toBe(5);
+            ->and(Reglage::quotaPublications())->toBe(90);
+    });
+
+    test('un quota sous les 60 requêtes par minute du contrat est refusé par le formulaire', function () {
+        $this->actingAs($this->admin);
+
+        Livewire::test(ReglagesBibliotheque::class)
+            ->fillForm(['quota_api' => 59, 'quota_publications' => 59])
+            ->call('save')
+            ->assertHasFormErrors(['quota_api', 'quota_publications']);
     });
 
     test('B6 : l\'identité publiée vient de la ligne locale', function () {
         $this->ici->update(['nom' => 'Nouveau nom', 'description' => 'Nouvelle description']);
 
-        $this->getJson('/api/identite')
-            ->assertJsonPath('data.identifiant', 'babel-3')
-            ->assertJsonPath('data.nom', 'Nouveau nom')
-            ->assertJsonPath('data.description', 'Nouvelle description');
+        $this->getJson('/api/v1/identite')
+            ->assertJsonPath('identifiant', 'babel-3')
+            ->assertJsonPath('nom', 'Nouveau nom')
+            ->assertJsonPath('description', 'Nouvelle description');
     });
 
     test('inscriptions fermées : 403 ERR_REGISTRATION_CLOSED', function () {

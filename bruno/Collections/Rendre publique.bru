@@ -1,11 +1,11 @@
 meta {
   name: Rendre publique
   type: http
-  seq: 4
+  seq: 7
 }
 
 patch {
-  url: {{baseUrl}}/api/collections/{{collectionId}}
+  url: {{baseUrl}}/api/v1/app/moi/collections/{{collectionId}}
   body: json
   auth: bearer
 }
@@ -25,8 +25,10 @@ body:json {
 }
 
 tests {
-  test("200, publique (M5)", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
-    expect(res.getBody().data.est_publique).to.equal(true);
+  });
+  test("est_publique", function () {
+    expect(res.getBody().est_publique).to.equal(true);
   });
 }

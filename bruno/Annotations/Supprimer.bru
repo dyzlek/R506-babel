@@ -5,7 +5,7 @@ meta {
 }
 
 delete {
-  url: {{baseUrl}}/api/annotations/{{annotationId}}
+  url: {{baseUrl}}/api/v1/app/moi/annotations/{{annotationId}}
   body: none
   auth: bearer
 }
@@ -19,7 +19,7 @@ headers {
 }
 
 tests {
-  test("204", function () {
+  test("statut 204", function () {
     expect(res.getStatus()).to.equal(204);
   });
 }

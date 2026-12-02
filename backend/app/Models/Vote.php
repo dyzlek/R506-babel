@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -13,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * On écrit par la relation User::pagesVotees() (attach, updateExistingPivot, detach) ; on lit par
  * Adresse::votes() pour additionner les valeurs (pages populaires, calculées, jamais stockées).
  * La base date le vote (created_at par défaut CURRENT_TIMESTAMP) : timestamps désactivés ici.
+ *
+ * @property int $valeur
+ * @property CarbonImmutable|null $created_at
  */
 #[Table('votes', timestamps: false)]
 class Vote extends Pivot

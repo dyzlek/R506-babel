@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\RefuserDoublons;
+use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ChangerMotDePasseRequest;
 use App\Http\Requests\ModifierCompteRequest;
 use App\Http\Requests\SupprimerCompteRequest;
 use App\Http\Resources\UtilisateurResource;
@@ -11,70 +12,85 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 /**
- * M9 : modifier son pseudo, son email ou son mot de passe. M10 : supprimer son compte (RGPD).
+ * Mon compte : M1 qui suis-je, M9 modifier, M10 supprimer (RGPD).
  *
- * Toujours « mon » compte : l'identité vient de la session ou du jeton ($request->user()), jamais d'un id
- * dans l'URL. Il n'y a donc rien à autoriser de plus : pas de Policy, on ne peut viser personne d'autre.
+ * Toujours « mon » compte : l'identité vient du jeton ($request->user()), jamais d'un id dans l'URL. Il n'y a
+ * donc rien à autoriser de plus : pas de Policy, on ne peut viser personne d'autre.
  */
 #[Middleware('auth:sanctum')]
 class CompteController extends Controller
 {
-    /** M9 : pseudo et/ou email (PATCH : ce qui n'est pas envoyé ne change pas). */
-    public function update(ModifierCompteRequest $request): UtilisateurResource
+    /** L'application web l'appelle au démarrage pour savoir si son jeton est encore valide (401 sinon). */
+    public function show(Request $request): UtilisateurResource
+    {
+        return new UtilisateurResource($this->membre($request));
+    }
+
+    /** M9 : pseudo, email et/ou mot de passe. Ce qui n'est pas envoyé ne change pas. */
+    public function update(ModifierCompteRequest $request, RefuserDoublons $refuserDoublons): UtilisateurResource
     {
         $membre = $this->membre($request);
-        $membre->update($request->validated());
+
+        if ($request->demandeUneConfirmation()) {
+            $this->confirmer($membre, $request->validated('mot_de_passe_actuel'), 'mot_de_passe_actuel');
+        }
+
+        $profil = $request->safe()->only(['pseudo', 'email']);
+        $refuserDoublons($profil, $membre);
+
+        $nouveau = $request->validated('mot_de_passe');
+        $membre->update($nouveau === null ? $profil : [...$profil, 'password' => $nouveau]); // haché par le cast « hashed »
+
+        if ($nouveau !== null) {
+            // Si l'ancien mot de passe a fui, l'intrus perd l'accès. Seul le jeton de cet appel est gardé.
+            $this->couperLesAcces($membre, saufJetonCourant: true);
+        }
 
         return new UtilisateurResource($membre);
     }
 
     /**
-     * M9 : changer de mot de passe. L'ancien est demandé (current_password) : quelqu'un qui trouve
-     * une session ouverte ne doit pas pouvoir s'approprier le compte. 204.
-     *
-     * Les autres sessions et tous les jetons sont coupés : si le mot de passe a fui, l'intrus perd l'accès.
-     * La session en cours est gardée, régénérée.
-     */
-    public function changerMotDePasse(ChangerMotDePasseRequest $request): Response
-    {
-        $membre = $this->membre($request);
-        $membre->update(['password' => $request->validated('password')]); // haché par le cast « hashed »
-
-        $membre->tokens()->delete();
-        if ($request->hasSession()) {
-            DB::table('sessions')->where('user_id', $membre->id)->where('id', '!=', $request->session()->getId())->delete();
-            $request->session()->regenerate();
-        }
-
-        return response()->noContent();
-    }
-
-    /**
      * M10 · règle 19 : supprimer mon compte. 204. Les clés étrangères en cascade effacent marque-pages,
      * collections, annotations, votes, recherches et liens courts ; les signalements restent, sans auteur
-     * (nullOnDelete). Confirmation demandée (mot de passe, ou pseudo pour un compte GitHub sans mot de passe) :
-     * l'action est irréversible.
+     * (nullOnDelete).
      */
     public function destroy(SupprimerCompteRequest $request): Response
     {
         $membre = $this->membre($request);
 
-        // Couper l'accès avant d'effacer : session du front et jetons des clients extérieurs.
-        $membre->tokens()->delete();
-        if ($request->hasSession()) {
-            Auth::guard('web')->logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+        if ($membre->password !== null) {
+            $this->confirmer($membre, $request->validated('mot_de_passe'), 'mot_de_passe');
         }
-        DB::table('sessions')->where('user_id', $membre->id)->delete();
 
+        // Les jetons n'ont pas de clé étrangère (relation polymorphe) : la base ne les effacerait pas.
+        $this->couperLesAcces($membre);
         $membre->delete();
 
         return response()->noContent();
+    }
+
+    /** Le mot de passe redemandé est faux : 401 ERR_INVALID_CREDENTIALS, comme à la connexion. */
+    private function confirmer(User $membre, string $motDePasse, string $champ): void
+    {
+        if (! Hash::check($motDePasse, (string) $membre->password)) {
+            throw ErreurApi::une('ERR_INVALID_CREDENTIALS', $champ, 'Le mot de passe est incorrect.');
+        }
+    }
+
+    /** Les jetons de l'API, et les sessions des pages Blade et du back-office (SESSION_DRIVER=database). */
+    private function couperLesAcces(User $membre, bool $saufJetonCourant = false): void
+    {
+        $jetons = $membre->tokens();
+        if ($saufJetonCourant) {
+            $jetons->whereKeyNot($membre->currentAccessToken()->getKey());
+        }
+        $jetons->delete();
+
+        DB::table('sessions')->where('user_id', $membre->id)->delete();
     }
 
     private function membre(Request $request): User

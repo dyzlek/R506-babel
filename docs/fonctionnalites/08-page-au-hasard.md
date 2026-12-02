@@ -2,7 +2,7 @@
 
 ## Ce qui est fait
 
-`GET /api/hasard` (publique) → une page tirée au hasard, même forme que la lecture (`PageResource`), avec `Cache-Control: no-store`.
+`GET /api/v1/app/hasard` (publique) → `{bibliotheque, adresse}` d'une page tirée au hasard, **sans son texte**, avec `Cache-Control: no-store`. L'application web lit ensuite cette page comme n'importe quelle autre. C'est cette lecture qui compte dans les statistiques : compter aussi le tirage la compterait deux fois.
 
 `App\Babel\Hasard` :
 

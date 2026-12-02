@@ -1,11 +1,11 @@
 meta {
   name: Exporter mes données
   type: http
-  seq: 12
+  seq: 9
 }
 
 get {
-  url: {{baseUrl}}/api/user/export
+  url: {{baseUrl}}/api/v1/app/moi/export
   body: none
   auth: bearer
 }
@@ -19,7 +19,10 @@ headers {
 }
 
 tests {
-  test("200, un fichier JSON", function () {
+  test("statut 200", function () {
     expect(res.getStatus()).to.equal(200);
+  });
+  test("format", function () {
+    expect(res.getBody().format).to.equal("babel-export/v1");
   });
 }

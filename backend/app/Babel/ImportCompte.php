@@ -3,121 +3,128 @@
 namespace App\Babel;
 
 use App\Enums\EtatBibliotheque;
-use App\Exceptions\ErreurApi;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * M12 · règle 20 : recréer, chez nous, ce qu'un fichier d'export apporte.
+ * M12 · règle 20 : recréer, chez nous, ce qu'un fichier d'export apporte. Le fichier est déjà entièrement
+ * vérifié (FormatExport, appelé par ImporterCompteRequest).
  *
- * Seuls les marque-pages, collections et annotations sont recréés (règle 20) ; votes, recherches et liens
- * courts restent dans le fichier. Collections et annotations arrivent PRIVÉES (migration, étape 5) : le membre
- * republie ce qu'il veut, et ce qu'il publie passe par notre modération.
+ * Seuls les marque-pages, collections et annotations sont recréés ; le reste du fichier est informatif.
+ * Collections et annotations arrivent PRIVÉES : le membre republie ce qu'il veut, et ce qu'il publie passe
+ * par notre modération.
  *
- * Chaque adresse garde sa bibliothèque d'origine. La conversion vers la nôtre (lire la page chez l'origine,
- * puis chercher(texte, 'page') ici) a besoin du réseau : elle viendra avec la lecture chez un pair (#34).
- * Une bibliothèque que nous ne connaissons pas encore est ajoutée par son identifiant, état « inconnu » :
- * l'annuaire (#31) lui donnera son URL, l'identifiant étant stable (règle 6).
+ * Une adresse d'ailleurs garde sa bibliothèque et a_convertir = vrai. La conversion (lire la page chez son
+ * origine, puis chercher(texte, 'page') ici) a besoin du client réseau : elle viendra avec #34.
  */
 final class ImportCompte
 {
-    public function __construct(private readonly Validateur $validateur) {}
-
     /**
-     * @param  array<string, mixed>  $fichier  déjà validé par ImporterCompteRequest (forme du contrat)
-     * @return array{marque_pages: int, collections: int, annotations: int, doublons: int}
+     * @param  array<mixed>  $fichier
+     * @return array{importes: array{marque_pages: int, collections: int, annotations: int}, fusionnes: int, a_convertir: int}
      */
     public function importer(User $membre, array $fichier): array
     {
-        /** @var list<array{adresse: string, bibliotheque: string, titre?: ?string}> $marquePages */
-        $marquePages = $fichier['marque_pages'] ?? [];
-        /** @var list<array{nom: string, description?: ?string, pages?: list<array{adresse: string, bibliotheque: string}>}> $collections */
-        $collections = $fichier['collections'] ?? [];
-        /** @var list<array{adresse: string, bibliotheque: string, contenu: string}> $annotations */
-        $annotations = $fichier['annotations'] ?? [];
+        /** @var list<array{bibliotheque: string, adresse: string, titre: ?string}> $marquePages */
+        $marquePages = $fichier['marque_pages'];
+        /** @var list<array{nom: string, description: string, pages: list<array{position: int, bibliotheque: string, adresse: string}>}> $collections */
+        $collections = $fichier['collections'];
+        /** @var list<array{bibliotheque: string, adresse: string, contenu: string}> $annotations */
+        $annotations = $fichier['annotations'];
 
-        // 1. Toutes les adresses passent F5 AVANT d'écrire quoi que ce soit : une seule fausse, rien n'est importé.
-        $this->verifier($marquePages, 'marque_pages');
-        foreach ($collections as $i => $collection) {
-            $this->verifier($collection['pages'] ?? [], "collections.$i.pages");
-        }
-        $this->verifier($annotations, 'annotations');
-
-        // 2. Puis tout dans une transaction : un import à moitié fait n'existe pas.
+        // Une transaction : un import à moitié fait n'existe pas.
         return DB::transaction(function () use ($membre, $marquePages, $collections, $annotations): array {
-            $rapport = ['marque_pages' => 0, 'collections' => 0, 'annotations' => 0, 'doublons' => 0];
+            $importes = ['marque_pages' => 0, 'collections' => 0, 'annotations' => 0];
+            $fusionnes = 0;
+            $aConvertir = 0;
 
             foreach ($marquePages as $m) {
-                $adresse = $this->enregistrer($m);
-                // Règle 7 (et règle 20 : « fusionnés ») : déjà gardée, on n'en fait pas un second.
-                if ($membre->marquePages()->where('adresse_id', $adresse->id)->exists()) {
-                    $rapport['doublons']++;
+                $designee = $this->designer($m);
+                // Règles 7 et 20 : déjà gardée, on la fusionne au lieu d'en créer une deuxième.
+                if ($membre->marquePages()->where('adresse_id', $designee['adresse_id'])->exists()) {
+                    $fusionnes++;
 
                     continue;
                 }
-                $membre->marquePages()->create(['adresse_id' => $adresse->id, 'titre' => $m['titre'] ?? null]);
-                $rapport['marque_pages']++;
+                $membre->marquePages()->create([
+                    ...$designee,
+                    'titre' => $m['titre'] === null ? null : $this->couper($m['titre'], Contrat::TITRE_MARQUE_PAGE_MAX),
+                ]);
+                $importes['marque_pages']++;
+                $aConvertir += (int) $designee['a_convertir'];
             }
 
             foreach ($collections as $c) {
                 $collection = $membre->collections()->create([
-                    'nom' => $c['nom'],
-                    'description' => $c['description'] ?? null,
+                    'nom' => $this->couper($c['nom'], Contrat::NOM_COLLECTION_MAX),
+                    'description' => $this->couper($c['description'], Contrat::DESCRIPTION_COLLECTION_MAX),
                     'est_publique' => false,
                 ]);
-                // L'ordre du fichier fait foi : positions 1..n, une même page peut revenir (règle 8).
-                foreach ($c['pages'] ?? [] as $position => $page) {
-                    $collection->pages()->attach($this->enregistrer($page)->id, ['position' => $position + 1]);
+                // « position » donne l'ordre, pas la place dans le fichier ; ranger() renumérote ensuite 1..n.
+                $pages = [];
+                foreach (collect($c['pages'])->sortBy('position') as $page) {
+                    $pages[] = $this->designer($page);
                 }
-                $rapport['collections']++;
+                $collection->ranger(fn (): array => $pages);
+                $importes['collections']++;
+                $aConvertir += count(array_filter($pages, fn (array $page) => $page['a_convertir']));
             }
 
             foreach ($annotations as $a) {
-                $membre->annotations()->create([
-                    'adresse_id' => $this->enregistrer($a)->id,
-                    'contenu' => $a['contenu'],
-                    'est_publique' => false,
-                ]);
-                $rapport['annotations']++;
+                $designee = $this->designer($a);
+                $membre->annotations()->create([...$designee, 'contenu' => $a['contenu'], 'est_publique' => false]);
+                $importes['annotations']++;
+                $aConvertir += (int) $designee['a_convertir'];
             }
 
-            return $rapport;
+            return ['importes' => $importes, 'fusionnes' => $fusionnes, 'a_convertir' => $aConvertir];
         });
     }
 
-    /** @param  list<array{adresse: string}>  $lignes */
-    private function verifier(array $lignes, string $champ): void
+    /**
+     * L'adresse enregistrée chez nous, et s'il faudra la convertir (elle désigne une autre bibliothèque).
+     *
+     * @param  array{bibliotheque: string, adresse: string}  $ligne
+     * @return array{adresse_id: int, a_convertir: bool}
+     */
+    private function designer(array $ligne): array
     {
-        foreach ($lignes as $i => $ligne) {
-            $resultat = $this->validateur->validerPage($ligne['adresse']);
-            if (! $resultat->valide) {
-                // Le champ dit où se trouve l'erreur dans le fichier : marque_pages.3.adresse.
-                throw new ErreurApi(array_map(
-                    fn (array $e) => [...$e, 'champ' => "$champ.$i.adresse"],
-                    $resultat->erreurs,
-                ));
-            }
-        }
+        $bibliotheque = $this->bibliotheque($ligne['bibliotheque']);
+
+        return [
+            'adresse_id' => Adresse::enregistrer($bibliotheque, $ligne['adresse'])->id,
+            'a_convertir' => ! $bibliotheque->est_locale,
+        ];
     }
 
-    /** @param  array{adresse: string, bibliotheque: string}  $ligne */
-    private function enregistrer(array $ligne): Adresse
+    /** Le format d'export ne limite pas ces textes, mais notre réponse doit respecter les limites du contrat. */
+    private function couper(string $texte, int $longueur): string
     {
-        return Adresse::enregistrer($this->bibliotheque($ligne['bibliotheque']), $ligne['adresse']);
+        return mb_substr($texte, 0, $longueur);
     }
 
     /** @var array<string, Bibliotheque> */
     private array $connues = [];
 
+    /**
+     * Une bibliothèque que nous ne connaissons pas est gardée par son identifiant, sans URL ni date dans
+     * l'annuaire : Bibliotheque::connues() l'ignore donc (ni proposée, ni interrogée) jusqu'à ce que
+     * l'annuaire la donne. L'identifiant étant stable (règle 6), ce sera la même ligne.
+     */
     private function bibliotheque(string $identifiant): Bibliotheque
     {
-        return $this->connues[$identifiant] ??= Bibliotheque::query()->where('identifiant', $identifiant)->first()
+        $locale = $this->connues['locale'] ??= Bibliotheque::locale(); // la crée au besoin
+        if ($identifiant === $locale->identifiant) {
+            return $locale;
+        }
+
+        return $this->connues['id:'.$identifiant] ??= Bibliotheque::query()->where('identifiant', $identifiant)->first()
             ?? Bibliotheque::query()->create([
                 'identifiant' => $identifiant,
                 'nom' => $identifiant,
-                'url_actuelle' => '', // inconnue : l'annuaire la donnera
+                'url_actuelle' => '',
                 'etat' => EtatBibliotheque::Inconnu,
                 'echecs_consecutifs' => 0,
             ]);
