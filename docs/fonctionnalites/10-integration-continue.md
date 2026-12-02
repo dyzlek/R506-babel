@@ -6,8 +6,9 @@
 
 1. PHP 8.5 avec **gmp** et **intl** ;
 2. un `.env` neuf avec une `APP_KEY` et une `BABEL_KEY` **jetables** (`php artisan babel:cle` dans le job) ;
-3. `composer ci:check` : **Pint** (style), **PHPStan niveau 7** (types), **Pest** (tests) ;
-4. build Vite, **après** les tests : si un test avait besoin du build, la CI le montrerait. Le correcteur, lui, lance les tests sans build.
+3. `composer ci:check` : **Pint** (style), **PHPStan niveau 7** (types), **Pest** (tests).
+
+Plus de build Vite depuis le 2 décembre : les pages Blade du starter kit, qui en avaient besoin, ont été retirées.
 
 Dependabot met à jour les actions épinglées.
 
@@ -23,7 +24,6 @@ Dependabot met à jour les actions épinglées.
 `phpunit.xml` et `tests/TestCase.php` fournissent tout ce dont les tests ont besoin :
 
 - une **`BABEL_KEY` de test**, écrite en clair et jetable, qui n'est jamais celle de la bibliothèque ;
-- **`withoutVite()`** : les pages Blade s'affichent sans les fichiers construits par Vite ;
 - **`memory_limit` à 512 Mo**, pour les tests seulement. Chaque test redémarre Laravel avec Filament : la suite entière prend environ 122 Mo (mesuré), trop près des 128 Mo par défaut de PHP ;
 - la langue française, quel que soit le `.env`.
 

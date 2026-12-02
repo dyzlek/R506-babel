@@ -39,11 +39,6 @@ jobs:
           tools: composer:v2
           coverage: none
 
-      - name: Installer Node (pour construire les assets Vite)
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-
       - name: Installer les dépendances PHP
         run: composer install --no-interaction --prefer-dist --no-progress
 
@@ -57,12 +52,7 @@ jobs:
           php artisan babel:cle --no-interaction
           php artisan babel:verifier
 
-      # Avant le build : les tests doivent passer juste après un clone et « composer install », comme chez
-      # le correcteur (withoutVite() dans tests/TestCase.php, clé de test dans phpunit.xml).
+      # Juste après un clone et « composer install », comme chez le correcteur : ni npm ni build
+      # (le serveur n'a pas de front à construire), clé de test dans phpunit.xml.
       - name: Lancer Pint, PHPStan et les tests Pest
         run: composer ci:check
-
-      - name: Construire les assets (pages du starter kit)
-        run: |
-          npm ci
-          npm run build

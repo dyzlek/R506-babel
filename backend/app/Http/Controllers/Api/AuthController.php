@@ -2,9 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Actions\Fortify\VerifierIdentifiants;
 use App\Actions\RefuserDoublons;
 use App\Auth\CodesDeConnexion;
+use App\Auth\VerifierIdentifiants;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConnexionRequest;

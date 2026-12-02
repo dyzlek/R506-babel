@@ -25,10 +25,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // L'API prend ce qu'elle reçoit, sans rien corriger. Par défaut, Laravel retire les espaces au bord
         // de chaque champ (TrimStrings) et change "" en null (ConvertEmptyStringsToNull) : le mode page
         // (3 200 caractères exactement), le passage d'un lien court, un mot de passe et même une adresse
-        // (« pas de trim() ») en seraient modifiés. Les pages Blade et Filament gardent ces deux middlewares.
+        // (« pas de trim() ») en seraient modifiés. Filament garde ces deux middlewares.
         $api = fn (Request $request): bool => $request->is('api/*');
         $middleware->trimStrings(except: [$api]);
         $middleware->convertEmptyStringsToNull(except: [$api]);
+
+        // Un visiteur non connecté : l'API répond 401 en JSON (withExceptions plus bas), jamais par une redirection.
+        // Seul le back-office redirige, vers sa propre page de connexion (il n'y a pas d'autre page « login »).
+        $middleware->redirectGuestsTo('/admin/login');
 
         // Derrière ngrok, toutes les requêtes arrivent de notre propre machine : sans ceci, $request->ip()
         // vaudrait 127.0.0.1 pour tout le monde, et les 10 bibliothèques partageraient un seul quota (A10).

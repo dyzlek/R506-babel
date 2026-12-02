@@ -17,9 +17,6 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Laravel\Fortify\Contracts\PasskeyUser;
-use Laravel\Fortify\PasskeyAuthenticatable;
-use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -34,9 +31,6 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Role $role
  * @property Carbon|null $suspendu_le
  * @property Carbon|null $derniere_connexion_le
- * @property string|null $two_factor_secret
- * @property string|null $two_factor_recovery_codes
- * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -44,11 +38,11 @@ use Laravel\Sanctum\HasApiTokens;
 // role, suspendu_le et github_id hors de #[Fillable] : un formulaire ne doit jamais pouvoir faire d'un membre
 // un admin, ni le relier au compte GitHub de quelqu'un d'autre. github_id s'affecte à la main (forceFill).
 #[Fillable(['pseudo', 'email', 'password'])]
-#[Hidden(['password', 'github_id', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser, HasName, PasskeyUser
+#[Hidden(['password', 'github_id', 'remember_token'])]
+class User extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * Valeur par défaut côté modèle aussi (la base pose « membre ») : sans elle, un compte tout juste créé
