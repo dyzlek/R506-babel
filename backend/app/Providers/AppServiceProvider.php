@@ -16,52 +16,55 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
+/**
+ * Les réglages de l'application, lus au démarrage de chaque requête.
+ * Le moteur n'est pas enregistré ici : son paquet le fait tout seul (découverte automatique de Laravel).
+ */
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        //
-    }
-
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        $this->configureDefaults();
-        $this->configurerLimitesDeDebit();
+        // Les dates sont immuables : $date->addDay() renvoie une nouvelle date au lieu de modifier l'ancienne.
+        Date::use(CarbonImmutable::class);
 
-        // Le contrat renvoie l'objet directement ; par défaut, Laravel le met dans { "data": … }.
+        // N+1 : hors production, lire une relation non chargée par with() / load() lève une exception au lieu de
+        // lancer en silence une requête par ligne. En production, on ne casse pas une page pour ça.
+        Model::preventLazyLoading(! app()->isProduction());
+
+        // En production, interdit migrate:fresh et compagnie : ils effaceraient la base.
+        DB::prohibitDestructiveCommands(app()->isProduction());
+
+        // La même règle de mot de passe partout : celle du contrat.
+        Password::defaults(fn (): Password => Password::min(Contrat::MOT_DE_PASSE_MIN));
+
+        // Le contrat renvoie l'objet directement ; par défaut, Laravel le mettrait dans { "data": … }.
         JsonResource::withoutWrapping();
+
+        $this->limitesDeDebit();
     }
 
     /**
-     * A10 : limites de débit nommées, utilisées dans routes/api.php (throttle:api-publique…).
+     * A10 : les limites nommées de routes/api.php (throttle:api-publique, publications, connexion).
      *
-     * Le quota se lit dans les réglages (l'administrateur le change dans le back-office sans redéployer).
-     * On compte par membre s'il est connecté, sinon par adresse IP : une autre bibliothèque qui relaie ses
-     * visiteurs n'a qu'une IP, elle partage un compteur, comme le dit le CDC (« le reste est protégé par la
-     * limite de débit »). Un nom de limite = un compteur : toutes les routes de lecture le partagent, sauf
-     * d'une porte à l'autre. Naviguer dans l'application ne doit pas entamer les 60 requêtes par minute que le
-     * contrat promet à chaque IP sur la porte réseau.
+     * Le quota se lit dans les réglages : l'administrateur le change dans le back-office, sans redéployer.
+     * On compte par membre s'il est connecté, sinon par adresse IP. Un nom de limite = un compteur.
      */
-    protected function configurerLimitesDeDebit(): void
+    private function limitesDeDebit(): void
     {
         $client = fn (Request $request): string => ($id = auth('sanctum')->id()) !== null
             ? 'membre:'.$id
             : 'ip:'.$request->ip();
 
+        // Les lectures. Un compteur par porte : naviguer dans l'application ne doit pas entamer les 60 requêtes
+        // par minute que le contrat promet à chaque IP sur la porte réseau.
         RateLimiter::for('api-publique', fn (Request $request) => Limit::perMinute(Reglage::quotaApi())
             ->by(($request->is('api/v1/app/*') ? 'application|' : 'reseau|').$client($request)));
 
-        // Les actions sans compte qui écrivent en base (liens courts, signalements) : même principe,
-        // un quota plus serré, un compteur à part pour que lire beaucoup n'empêche pas de signaler.
-        RateLimiter::for('publications', fn (Request $request) => Limit::perMinute(Reglage::quotaPublications())->by($client($request)));
+        // Les actions sans compte qui écrivent (liens courts, signalements, recherche réseau) : plus serré, à part.
+        RateLimiter::for('publications', fn (Request $request) => Limit::perMinute(Reglage::quotaPublications())
+            ->by($client($request)));
 
-        // M1 : contre qui essaie des mots de passe à la chaîne. Deux compteurs, le premier dépassé donne un 429 :
+        // M1 : contre les mots de passe essayés à la chaîne. Deux compteurs, le premier dépassé donne un 429 :
         // par email et IP (un compte visé), et par IP seule (la même personne qui essaie plein d'emails).
         RateLimiter::for('connexion', function (Request $request) {
             $email = is_string($request->input('email')) ? Str::lower($request->input('email')) : '';
@@ -71,26 +74,5 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(30)->by('connexion:'.$request->ip()),
             ];
         });
-    }
-
-    /**
-     * Configure default behaviors for production-ready applications.
-     */
-    protected function configureDefaults(): void
-    {
-        Date::use(CarbonImmutable::class);
-
-        // N+1 : hors production, lire une relation qui n'a pas été chargée par with() / load() lève
-        // une exception au lieu de lancer en silence une requête par ligne. En production, on ne casse
-        // pas une page pour ça.
-        Model::preventLazyLoading(! app()->isProduction());
-
-        DB::prohibitDestructiveCommands(
-            app()->isProduction(),
-        );
-
-        // La même règle partout (API et pages Blade), en développement comme en production : celle du contrat.
-        // Un mot de passe accepté par l'API ne doit pas être refusé ailleurs.
-        Password::defaults(fn (): Password => Password::min(Contrat::MOT_DE_PASSE_MIN));
     }
 }
