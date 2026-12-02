@@ -10,7 +10,7 @@ use Filament\Widgets\TableWidget;
 /** A11 : les pages les plus partagées, par visites de leurs liens courts. */
 class PagesLesPlusPartagees extends TableWidget
 {
-    protected static ?int $sort = 2;
+    protected static ?int $sort = 3;
 
     protected int|string|array $columnSpan = 'full';
 

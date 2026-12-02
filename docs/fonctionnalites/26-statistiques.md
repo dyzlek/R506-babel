@@ -17,7 +17,11 @@
 | `signalementsEnAttente()` | `signalements` |
 | `pagesLesPlusPartagees(5)` | adresses dont les liens courts ont le plus de visites |
 
-**L'écran** : sur le tableau de bord de `/admin`, deux widgets Filament : `StatistiquesBibliotheque` (4 chiffres, avec un petit graphique des pages lues sur 7 jours) et `PagesLesPlusPartagees` (tableau).
+**L'écran** : sur le tableau de bord de `/admin`, trois widgets Filament :
+
+- `StatistiquesBibliotheque` : comptes et membres actifs, pages lues et recherches sur 7 jours (avec un petit graphique), signalements en attente ;
+- `EtatDuReseau` (ajouté le 2 décembre, A7 et A9) : pairs en ligne sur pairs connus, pairs hors ligne, clés changées, textes bannis relevés chez les pairs et encore à examiner (lien vers `/admin/textes-bannis`). Les chiffres viennent de ce que tiennent l'annonce et le contrôle des pairs : afficher le tableau de bord n'appelle aucun pair ;
+- `PagesLesPlusPartagees` (tableau).
 
 ## Pourquoi
 
