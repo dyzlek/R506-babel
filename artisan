@@ -1,0 +1,8 @@
+#!/usr/bin/env php
+<?php
+
+// Le projet Laravel est dans backend/ (le front Angular viendra dans frontend/). Ce relais permet de lancer
+// « php artisan … » depuis la racine du dépôt, comme dans un projet Laravel classique.
+chdir(__DIR__.'/backend');
+
+require __DIR__.'/backend/artisan';

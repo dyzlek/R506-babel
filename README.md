@@ -35,19 +35,17 @@ Le suivi détaillé est sur le [tableau du projet](https://github.com/users/dyzl
 
 Prérequis : PHP 8.3+ avec les extensions `gmp`, `intl` et `mbstring`, Composer, Node.js 22+.
 
-**Le projet Laravel est dans `backend/`** : toutes les commandes s'y lancent.
+Trois commandes, **depuis la racine du dépôt** :
 
 ```bash
 git clone https://github.com/dyzlek/R506-babel.git
-cd R506-babel/backend
-composer install
-cp .env.example .env
-php artisan key:generate
-php artisan babel:cle                # avant le seed, qui publie l'empreinte de la clé
+cd R506-babel
+composer install                     # installe backend/, puis prépare .env, APP_KEY, BABEL_KEY et la base SQLite
 php artisan migrate:fresh --seed     # base neuve et données de démo
-php artisan babel:verifier           # doit finir par « Tout est prêt »
 php artisan test                     # sans npm ni build
 ```
+
+Le projet Laravel est dans `backend/` (le front Angular viendra dans `frontend/`). À la racine, `composer.json` ne fait que l'installer, et `artisan` relaie les commandes vers `backend/`. `composer install` lance `php artisan babel:preparer`, qui **n'écrase jamais rien** : il crée `.env` s'il manque, tire `APP_KEY` et `BABEL_KEY` si elles sont vides (une `BABEL_KEY` remplacée changerait le texte de toutes les adresses déjà partagées) et crée la base SQLite. `php artisan babel:verifier` doit finir par « Tout est prêt ».
 
 Pour voir le site et le back-office (http://localhost:8000/admin), il faut aussi `npm install`, `npm run build`, puis `composer run dev`. Le détail est dans [`backend/README.md`](backend/README.md).
 
