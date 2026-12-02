@@ -10,12 +10,11 @@ laravel new backend --livewire --pest --no-boost --npm --database=sqlite
 
 ## Installer le projet après un clone
 
+Depuis la racine du dépôt (voir le [README principal](../README.md)) : `composer install`, `php artisan migrate:fresh --seed`, `php artisan test`. Ou bien ici, dans `backend/` :
+
 ```bash
-cd backend
 composer install
-cp .env.example .env
-php artisan key:generate
-php artisan babel:cle                # avant le seed, qui publie l'empreinte de la clé
+php artisan babel:preparer           # .env, APP_KEY, BABEL_KEY, base SQLite : crée ce qui manque, n'écrase rien
 php artisan migrate:fresh --seed     # attention : efface la base si elle existe déjà
 php artisan babel:verifier           # doit finir par « Tout est prêt »
 php artisan test
