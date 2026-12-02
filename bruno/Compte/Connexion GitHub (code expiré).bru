@@ -1,0 +1,32 @@
+meta {
+  name: Connexion GitHub (code expiré)
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/app/auth/github
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+body:json {
+  {
+    "code": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  }
+}
+
+tests {
+  test("code inconnu ou expiré : 401", function () {
+    expect(res.getStatus()).to.equal(401);
+    expect(res.getBody().erreurs[0].code).to.equal("ERR_INVALID_CREDENTIALS");
+  });
+}
+
+docs {
+  Seule route hors du contrat commun (voir docs/ecarts-au-contrat.md). Le vrai code arrive dans l'adresse du front après la connexion GitHub (/connexion/github#code=…), vaut 60 secondes et une seule fois. Ici un code inventé : même 401 vague qu'un mauvais mot de passe.
+}
