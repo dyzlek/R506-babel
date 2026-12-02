@@ -32,7 +32,7 @@ Toutes nos erreurs d'API ont la même forme :
 - **404 et non 403 pour ce qui est à quelqu'un d'autre** (contrat) : un 403 avouerait que le contenu existe. Les Policies répondent donc `denyAsNotFound()`, et des tests vérifient que les deux réponses sont **exactement** les mêmes.
 - **Une seule erreur si un objet manque** : `cible` absente ne donne pas aussi « `cible.type` absent ».
 - **L'API ne corrige pas ce qu'elle reçoit** : `TrimStrings` et `ConvertEmptyStringsToNull` sont coupés sur `/api`. Sinon, Laravel enlèverait les espaces au bord d'une page de 3 200 caractères (elle changerait d'adresse), et un mot de passe « ` secret ` » deviendrait « `secret` ». Contrepartie : les règles de Laravel ne se lancent pas sur un texte vide ou fait d'espaces. D'où nos règles `App\Rules\Texte` et `DateHeure` (`$implicit = true`), qui se lancent toujours.
-- Les pages Blade et l'écran d'administration gardent le format habituel de Laravel.
+- L'écran d'administration (Filament) garde le format habituel de Laravel.
 
 ## Tests
 

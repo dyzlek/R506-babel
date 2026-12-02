@@ -21,16 +21,12 @@ php artisan test
 ```
 
 - Le seed crée les comptes `admin@example.com` et `test@example.com` (mot de passe `password`). **À changer avant de rendre le serveur accessible de l'extérieur.**
-- Les tests n'ont besoin ni de `npm`, ni d'un build, ni de la clé du `.env` : `phpunit.xml` a une clé de test, jetable.
+- Les tests n'ont besoin ni de la clé du `.env` : `phpunit.xml` a une clé de test, jetable.
 - `composer test` lance Pint, PHPStan puis les tests, comme la CI.
 
-Pour voir les pages et le back-office (http://localhost:8000/admin) :
+Pour voir le serveur : `php artisan serve`, puis http://localhost:8000/admin (back-office). Pas de `npm` : l'application web est en Angular (dans `frontend/`), le serveur n'a que l'API et le back-office Filament.
 
-```bash
-npm install
-npm run build
-composer run dev
-```
+**Pas de starter kit Blade.** Le projet est parti du starter kit Livewire (commande ci-dessus), mais ses pages (tableau de bord, réglages, connexion Blade, double authentification, passkeys) ne servaient pas à Babel : elles ont été retirées le 2 décembre, avec Fortify, Flux et Vite. Il reste l'API (`/api/v1`), le back-office (`/admin`, sa propre connexion) et la connexion GitHub (`/auth/github/…`).
 
 ## La clé du moteur
 

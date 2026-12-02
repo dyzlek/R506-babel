@@ -173,7 +173,7 @@ it("ne laisse pas un membre GitHub se connecter par mot de passe (il n'en a pas)
     $user = User::factory()->create(['email' => 'ada@example.com', 'password' => null]);
     $user->forceFill(['github_id' => '4242'])->save();
 
-    $this->postJson('/login', ['email' => 'ada@example.com', 'password' => 'nimporte'])
-        ->assertUnprocessable();
-    $this->assertGuest('web');
+    $this->postJson('/api/v1/app/auth/connexion', ['email' => 'ada@example.com', 'mot_de_passe' => 'nimporte'])
+        ->assertUnauthorized()
+        ->assertJsonPath('erreurs.0.code', 'ERR_INVALID_CREDENTIALS');
 });

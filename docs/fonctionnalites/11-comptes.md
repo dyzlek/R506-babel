@@ -35,7 +35,7 @@ Le client renvoie ensuite `Authorization: Bearer <jeton>` à chaque requête.
 
 ## À savoir
 
-Les routes de **Fortify** (`/login`, `/register`…) existent encore, pour les pages Blade du starter kit et pour `/admin`. L'application web ne s'en sert pas.
+Fortify (les routes `/login`, `/register` et les pages Blade du starter kit) a été **retiré le 2 décembre** : l'application web passe par `POST /api/v1/app/auth/inscription` et `/connexion` (jetons), le back-office a sa propre connexion Filament. La vérification du mot de passe est dans `App\Auth\VerifierIdentifiants`.
 
 ## Tests
 

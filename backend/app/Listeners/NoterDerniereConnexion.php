@@ -8,10 +8,9 @@ use Illuminate\Auth\Events\Login;
 /**
  * UTILISATEUR.derniere_connexion_le (A1 : la liste des comptes la montre à l'administrateur).
  *
- * Laravel lance l'événement Login à chaque connexion par session, quelle que soit la porte
- * (formulaire Blade, JSON d'Angular, double authentification). Un écouteur s'y branche sans toucher
- * aux contrôleurs de Fortify. Laravel le trouve tout seul : classe dans app/Listeners, méthode handle()
- * typée avec l'événement.
+ * L'événement Login est lancé par la connexion de l'API (mot de passe ou GitHub, AuthController) et par
+ * celle du back-office Filament. Un écouteur s'y branche sans toucher aux contrôleurs. Laravel le trouve
+ * tout seul : classe dans app/Listeners, méthode handle() typée avec l'événement.
  */
 class NoterDerniereConnexion
 {

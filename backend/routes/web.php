@@ -11,9 +11,3 @@ Route::middleware(['guest', 'throttle:10,1,oauth'])->prefix('auth/github')->name
     Route::get('redirect', [GithubController::class, 'redirect'])->name('redirect');
     Route::get('callback', [GithubController::class, 'callback'])->name('callback');
 });
-
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::view('dashboard', 'dashboard')->name('dashboard');
-});
-
-require __DIR__.'/settings.php';

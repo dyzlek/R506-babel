@@ -213,7 +213,7 @@ describe('A8 · A10 : configurer ma bibliothèque', function () {
     test('inscriptions fermées : 403 ERR_REGISTRATION_CLOSED', function () {
         Reglage::ecrire(Reglage::INSCRIPTIONS_OUVERTES, '0');
 
-        $this->postJson('/register', ['pseudo' => 'x', 'email' => 'x@example.com', 'password' => 'password', 'password_confirmation' => 'password'])
+        $this->postJson('/api/v1/app/auth/inscription', ['pseudo' => 'x', 'email' => 'x@example.com', 'mot_de_passe' => 'un mot de passe assez long'])
             ->assertForbidden()
             ->assertJsonPath('erreurs.0.code', 'ERR_REGISTRATION_CLOSED');
     });

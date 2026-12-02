@@ -30,7 +30,7 @@ Deux routes réservées au membre connecté, dans `CompteController` :
 
 ## À savoir
 
-Les écrans Blade du starter kit (`/settings/profile`…) existent encore pour la double authentification et les passkeys. L'application web Angular ne s'en sert pas.
+Les écrans Blade du starter kit (`/settings/profile`…, double authentification, passkeys) ont été retirés le 2 décembre : tout passe par l'API.
 
 ## Tests
 
