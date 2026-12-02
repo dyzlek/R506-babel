@@ -1,0 +1,21 @@
+{
+    "name": "dyzlek/r506-babel",
+    "description": "Bibliothèque de Babel en réseau. Le projet Laravel est dans backend/ : ce fichier permet de l'installer depuis la racine du dépôt.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3"
+    },
+    "scripts": {
+        "preparer-backend": [
+            "@composer install --working-dir=backend --no-interaction",
+            "@php backend/artisan babel:preparer --ansi"
+        ],
+        "post-install-cmd": [
+            "@preparer-backend"
+        ],
+        "post-update-cmd": [
+            "@preparer-backend"
+        ]
+    }
+}
