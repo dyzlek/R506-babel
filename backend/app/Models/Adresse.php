@@ -52,6 +52,8 @@ class Adresse extends Model
         ];
     }
 
+    /* ========== Enregistrer et écrire une adresse ========== */
+
     /**
      * Retrouve ou enregistre une adresse (règle 2 : une seule ligne par bibliothèque et par adresse).
      *
@@ -111,6 +113,8 @@ class Adresse extends Model
         return ['bibliotheque' => $this->bibliotheque->identifiant, 'adresse' => $this->ecriture()];
     }
 
+    /* ========== Chercher et compter ========== */
+
     /**
      * Retrouver une adresse sans l'enregistrer, par son index unique (règle 2) : pour lire.
      *
@@ -147,6 +151,8 @@ class Adresse extends Model
     {
         return $this->page === null;
     }
+
+    /* ========== Relations ========== */
 
     /** @return BelongsTo<Bibliotheque, $this> */
     public function bibliotheque(): BelongsTo

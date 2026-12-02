@@ -13,10 +13,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -42,7 +40,7 @@ use Laravel\Sanctum\HasApiTokens;
 class User extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory; // HasApiTokens : createToken() et tokens(), les jetons Sanctum (Bearer)
 
     /**
      * Valeur par défaut côté modèle aussi (la base pose « membre ») : sans elle, un compte tout juste créé
@@ -53,7 +51,7 @@ class User extends Authenticatable implements FilamentUser, HasName
     protected $attributes = ['role' => 'membre'];
 
     /**
-     * Get the attributes that should be cast.
+     * Les conversions : « hashed » hache le mot de passe à l'écriture (jamais en clair en base), role devient l'enum.
      *
      * @return array<string, string>
      */
@@ -67,6 +65,8 @@ class User extends Authenticatable implements FilamentUser, HasName
             'derniere_connexion_le' => 'datetime',
         ];
     }
+
+    /* ========== Rôle et accès ========== */
 
     /**
      * La seule définition de l'admin, réutilisée par l'API (Gates, Policies) et par Filament (canAccessPanel).
@@ -96,6 +96,8 @@ class User extends Authenticatable implements FilamentUser, HasName
         return $this->suspendu_le !== null;
     }
 
+    /* ========== Actions de l'administrateur (back-office) ========== */
+
     /**
      * A2 : suspendre. Dater suffit pour refuser les prochaines connexions (VerifierIdentifiants, GitHub) ;
      * on coupe aussi ce qui est déjà ouvert : ses jetons et ses sessions en base (SESSION_DRIVER=database).
@@ -120,21 +122,9 @@ class User extends Authenticatable implements FilamentUser, HasName
         $this->forceFill(['role' => Role::Admin])->save();
     }
 
-    /**
-     * Get the user's initials
-     */
-    public function initials(): string
-    {
-        $initials = Str::initials($this->pseudo, true);
-
-        return Str::length($initials) > 1
-            ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
-            : $initials;
-    }
-
-    /*
-     * Ce que le membre enregistre. Supprimer le compte efface tout cela (règle 19) : les clés
-     * étrangères sont en cascadeOnDelete dans les migrations, la base s'en charge.
+    /* ========== Ce que le membre enregistre ==========
+     * Supprimer le compte efface tout cela (règle 19) : les clés étrangères sont en cascadeOnDelete dans les
+     * migrations, la base s'en charge.
      */
 
     /** @return HasMany<MarquePage, $this> */

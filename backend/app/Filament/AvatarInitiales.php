@@ -5,6 +5,7 @@ namespace App\Filament;
 use App\Models\User;
 use Filament\AvatarProviders\Contracts\AvatarProvider;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * L'avatar du back-office, dessiné ici : un rond avec les initiales du pseudo, en SVG dans une URL « data: ».
@@ -16,7 +17,7 @@ class AvatarInitiales implements AvatarProvider
 {
     public function get(Model $record): string
     {
-        $initiales = $record instanceof User ? $record->initials() : '?';
+        $initiales = $record instanceof User ? $this->initiales($record->pseudo) : '?';
 
         // htmlspecialchars : le pseudo est choisi par le membre, il ne doit pas pouvoir injecter du SVG.
         $svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
@@ -26,5 +27,15 @@ class AvatarInitiales implements AvatarProvider
             .'</text></svg>';
 
         return 'data:image/svg+xml;base64,'.base64_encode($svg);
+    }
+
+    /** « jean dupont » donne « jd » : la première et la dernière initiale. */
+    private function initiales(string $pseudo): string
+    {
+        $initiales = Str::initials($pseudo, true);
+
+        return Str::length($initiales) > 1
+            ? Str::substr($initiales, 0, 1).Str::substr($initiales, -1)
+            : $initiales;
     }
 }
