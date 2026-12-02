@@ -83,7 +83,7 @@ class LienCourtController extends Controller
         // bannis appliqués. Si elle en contient un, le lien existe, mais ne s'ouvre pas pour les autres.
         $lien->load('adresse.bibliotheque');
         if ($lien->adresse !== null) {
-            $moderation->verifierAvantPublication($lien->adresse);
+            $moderation->verifier($lien->adresse);
         }
 
         return new LienCourtResource($lien);

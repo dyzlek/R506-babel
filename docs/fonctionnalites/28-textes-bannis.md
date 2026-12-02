@@ -13,7 +13,7 @@ Le travail est dans **`App\Babel\Moderation`** :
 | `verifier($adresse)` | pose ou retire la marque `texte_banni_id` |
 | `apercu($banni)` | **A7** : combien de nos pages publiées seraient touchées, sans rien écrire |
 
-**Étape 3, au moment de publier** : les contrôleurs appellent `verifierAvantPublication()` :
+**Étape 3, au moment de publier** : les contrôleurs appellent `verifier()` :
 
 - annotation créée ou modifiée en **publique** ;
 - page ajoutée à une collection **publique**, liste rangée, ou collection qui **devient** publique ;

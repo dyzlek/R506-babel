@@ -100,7 +100,7 @@ class CollectionController extends Controller
         });
 
         if ($collection->est_publique) {
-            $moderation->verifierAvantPublication($page);
+            $moderation->verifier($page);
         }
 
         return $this->avecSesPages($collection);
