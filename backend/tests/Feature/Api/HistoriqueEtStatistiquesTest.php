@@ -7,12 +7,17 @@
  */
 
 use App\Babel\Statistiques;
+use App\Enums\EtatBibliotheque;
+use App\Enums\StatutTexteBanni;
+use App\Filament\Widgets\EtatDuReseau;
+use App\Filament\Widgets\StatistiquesBibliotheque;
 use App\Models\ActiviteJour;
 use App\Models\Adresse;
 use App\Models\Bibliotheque;
 use App\Models\LienCourt;
 use App\Models\Recherche;
 use App\Models\Reglage;
+use App\Models\TexteBanni;
 use App\Models\User;
 
 beforeEach(function () {
@@ -104,6 +109,31 @@ describe('A11 : statistiques', function () {
             ->and($stats->recherches())->toBe(4)
             ->and($stats->pagesLuesParJour())->toBe([0.0, 0.0, 0.0, 0.0, 10.0, 0.0, 0.0])
             ->and($stats->pagesLesPlusPartagees()->first()?->ecriture())->toBe('0-w1-s1-v1:1');
+    });
+
+    test("A7, A9 : l'état du réseau ne compte que les pairs de l'annuaire", function () {
+        $vu = ['vue_annuaire_le' => now()];
+        Bibliotheque::factory()->create([...$vu, 'etat' => EtatBibliotheque::EnLigne]);
+        Bibliotheque::factory()->create([...$vu, 'etat' => EtatBibliotheque::EnLigne, 'cle_changee_le' => now()]);
+        $eteinte = Bibliotheque::factory()->create([...$vu, 'etat' => EtatBibliotheque::HorsLigne]);
+        Bibliotheque::factory()->create(['vue_annuaire_le' => null, 'etat' => EtatBibliotheque::EnLigne]); // jamais vue dans l'annuaire
+        $propose = TexteBanni::factory()->for($eteinte, 'origine')->create(['texte' => 'a examiner', 'empreinte' => hash('sha256', 'a examiner')]);
+        $propose->forceFill(['statut' => StatutTexteBanni::Propose, 'decide_le' => null])->save();
+        TexteBanni::factory()->for($this->ici, 'origine')->create(['texte' => 'deja applique', 'empreinte' => hash('sha256', 'deja applique')]);
+
+        $stats = app(Statistiques::class);
+
+        expect($stats->reseau())->toBe(['connus' => 3, 'en_ligne' => 2, 'hors_ligne' => 1, 'cles_changees' => 1])
+            ->and($stats->textesBannisAExaminer())->toBe(1);
+    });
+
+    test('le tableau de bord du back-office affiche les chiffres de la bibliothèque et du réseau', function () {
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get('/admin')
+            ->assertOk()
+            ->assertSeeLivewire(StatistiquesBibliotheque::class)
+            ->assertSeeLivewire(EtatDuReseau::class);
     });
 });
 

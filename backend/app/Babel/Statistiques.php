@@ -2,10 +2,14 @@
 
 namespace App\Babel;
 
+use App\Enums\EtatBibliotheque;
 use App\Enums\StatutSignalement;
+use App\Enums\StatutTexteBanni;
 use App\Models\ActiviteJour;
 use App\Models\Adresse;
+use App\Models\Bibliotheque;
 use App\Models\Signalement;
+use App\Models\TexteBanni;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -56,6 +60,30 @@ final class Statistiques
     public function signalementsEnAttente(): int
     {
         return Signalement::query()->where('statut', StatutSignalement::EnAttente)->count();
+    }
+
+    /**
+     * A9 : l'état du réseau tel que le tiennent l'annonce et le contrôle des pairs (toutes les 5 minutes).
+     * Seuls les pairs vus dans l'annuaire comptent ; « en ligne » = a répondu au dernier contrôle.
+     *
+     * @return array{connus: int, en_ligne: int, hors_ligne: int, cles_changees: int}
+     */
+    public function reseau(): array
+    {
+        $pairs = Bibliotheque::query()->connues()->where('est_locale', false)->get(['etat', 'cle_changee_le']);
+
+        return [
+            'connus' => $pairs->count(),
+            'en_ligne' => $pairs->where('etat', EtatBibliotheque::EnLigne)->count(),
+            'hors_ligne' => $pairs->where('etat', EtatBibliotheque::HorsLigne)->count(),
+            'cles_changees' => $pairs->whereNotNull('cle_changee_le')->count(),
+        ];
+    }
+
+    /** A7 : les textes bannis relevés chez les pairs, qui attendent la décision de l'administrateur. */
+    public function textesBannisAExaminer(): int
+    {
+        return TexteBanni::query()->where('statut', StatutTexteBanni::Propose)->count();
     }
 
     /**
