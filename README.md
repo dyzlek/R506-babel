@@ -1,6 +1,6 @@
 # La Bibliothèque de Babel en réseau
 
-[![tests](https://github.com/dyzlek/marill/actions/workflows/tests.yml/badge.svg)](https://github.com/dyzlek/marill/actions/workflows/tests.yml)
+[![tests](https://github.com/dyzlek/R506-babel/actions/workflows/tests.yml/badge.svg)](https://github.com/dyzlek/R506-babel/actions/workflows/tests.yml)
 
 Projet fil rouge du BUT MMI 3, parcours Développement web et dispositifs interactifs, IUT de Béziers.
 
@@ -20,14 +20,15 @@ Chaque étudiant code sa propre bibliothèque, avec sa propre clé : la même ad
 
 ## Où on en est
 
-Le suivi détaillé est sur le [tableau du projet](https://github.com/users/dyzlek/projects/4), avec les [issues](https://github.com/dyzlek/marill/issues) rangées par [milestone](https://github.com/dyzlek/marill/milestones).
+Le suivi détaillé est sur le [tableau du projet](https://github.com/users/dyzlek/projects/4), avec les [issues](https://github.com/dyzlek/R506-babel/issues) rangées par [milestone](https://github.com/dyzlek/R506-babel/milestones).
 
 - [x] Cahier des charges final (15 novembre 2026)
 - [x] Moteur installé, fonctions du serveur (normaliser, valider, page au hasard)
 - [x] Les 14 tables, comptes, contenus des membres, modération
 - [x] Back-office Filament
-- [x] Contrat d'API commun v1.1.0 : 46 routes sur 55, comparées au contrat dans les tests
-- [ ] Réseau : annuaire, recherche sur les pairs, temps réel (Reverb)
+- [x] Contrat d'API commun v1.1.0 : les 55 routes, comparées au contrat dans les tests ; testeur de l'annuaire 62/62
+- [x] Réseau : annuaire, contrôle des pairs, recherche sur les pairs, textes bannis partagés, temps réel (Reverb)
+- [x] Rendu R5.06 : tag `r506`
 - [ ] Application web Angular
 
 ## Démarrer
@@ -37,8 +38,8 @@ Prérequis : PHP 8.3+ avec les extensions `gmp`, `intl` et `mbstring`, Composer,
 **Le projet Laravel est dans `backend/`** : toutes les commandes s'y lancent.
 
 ```bash
-git clone https://github.com/dyzlek/marill.git
-cd marill/backend
+git clone https://github.com/dyzlek/R506-babel.git
+cd R506-babel/backend
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -62,9 +63,7 @@ Pour voir le site et le back-office (http://localhost:8000/admin), il faut aussi
 | [`docs/contrat/`](docs/contrat/) | contrat d'API commun (il fait foi), annuaire, testeur et évaluation |
 | [`docs/fonctionnalites/`](docs/fonctionnalites/) | une fiche par fonctionnalité : ce qui est fait, pourquoi, comment c'est testé |
 | [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md) | cahier des charges final : stories, fonctions du moteur, modèle de données, architecture |
-| [`docs/atelier/`](docs/atelier/) | énoncé de l'atelier et livrables du groupe (5 novembre) |
-| [`exercices/`](exercices/) | petits exercices de cours |
-| [`CLAUDE.md`](CLAUDE.md) | contexte du projet et façon de travailler |
+| [`docs/atelier/`](docs/atelier/) | énoncé de l'atelier et livrables du groupe (5 novembre) : user stories, MLD, architecture C4 |
 
 ## Calendrier
 

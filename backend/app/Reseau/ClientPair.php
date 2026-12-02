@@ -32,14 +32,18 @@ final class ClientPair
     /**
      * GET sur la porte réseau du pair, par exemple « /collections ».
      *
+     * Le jeton réseau n'est envoyé que s'il est demandé : seule GET /textes-bannis l'exige (B5).
+     *
      * @param  array<string, mixed>  $parametres
      * @return array<mixed> la réponse décodée, conforme au schéma
      *
-     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE, 503 ERR_PEER_BUSY, ou 404 ERR_NOT_FOUND si le pair répond 404
+     * @throws ErreurApi 502 ERR_PEER_UNREACHABLE, 503 ERR_PEER_BUSY, 404 ERR_NOT_FOUND si le pair répond 404,
+     *                   401 ERR_INVALID_NETWORK_TOKEN s'il refuse notre jeton réseau
      */
-    public function lire(Bibliotheque $pair, string $chemin, string $schema, array $parametres = []): array
+    public function lire(Bibliotheque $pair, string $chemin, string $schema, array $parametres = [], ?string $jetonReseau = null): array
     {
-        return $this->appeler($pair, $schema, fn (PendingRequest $http) => $http->get($chemin, $parametres));
+        return $this->appeler($pair, $schema, fn (PendingRequest $http) => ($jetonReseau !== null ? $http->withToken($jetonReseau) : $http)
+            ->get($chemin, $parametres));
     }
 
     /**
@@ -118,6 +122,13 @@ final class ClientPair
                 'La bibliothèque '.$pair->identifiant.' est occupée, réessayez plus tard.',
                 $attente >= 1 ? ['Retry-After' => (string) $attente] : [],
             );
+        }
+
+        if ($reponse->status() === 401 && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {
+            // Il refuse notre jeton réseau, dans les formes du contrat : le pair va bien, c'est le jeton qui ne va pas.
+            self::noterSucces($pair);
+
+            throw ErreurApi::une('ERR_INVALID_NETWORK_TOKEN', null, 'La bibliothèque '.$pair->identifiant.' refuse notre jeton réseau.');
         }
 
         if ($reponse->status() === 404 && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {

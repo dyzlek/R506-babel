@@ -51,7 +51,7 @@ Puis, en plus du serveur (`php artisan serve`) :
 ```bash
 php artisan reseau:annoncer   # s'annoncer tout de suite, et recevoir la liste des pairs
 php artisan queue:work        # les tâches de fond : recherche réseau (une tâche par pair), conversion des imports
-php artisan schedule:work     # toutes les 5 minutes : annonce et contrôle des pairs
+php artisan schedule:work     # annonce et contrôle des pairs (5 min), relevé des textes bannis des pairs (15 min)
 php artisan reverb:start      # le temps réel (WebSocket, port 8080) : résultats de la recherche réseau au fil de l'eau
 ```
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Babel\Contrat;
 use App\Enums\EtatBibliotheque;
 use App\Exceptions\RegleNonRespectee;
 use Carbon\CarbonImmutable;
@@ -100,6 +101,19 @@ class Bibliotheque extends Model
     protected function connues(Builder $query): void
     {
         $query->where(fn (Builder $q) => $q->where('est_locale', true)->orWhereNotNull('vue_annuaire_le'));
+    }
+
+    /**
+     * En ligne pour l'annuaire (annoncée depuis moins de 15 minutes) ET pas hors ligne pour nous (moins de
+     * 3 échecs de suite). Une bibliothèque jamais contrôlée (« inconnue ») est interrogeable : c'est le seul
+     * moyen de savoir si elle répond. Sert à la recherche réseau et au relevé des textes bannis.
+     */
+    public function estInterrogeable(): bool
+    {
+        return ! $this->est_locale
+            && $this->etat !== EtatBibliotheque::HorsLigne
+            && $this->vue_annuaire_le !== null
+            && $this->vue_annuaire_le->greaterThan(now()->subMinutes(Contrat::ANNONCE_VALABLE_MINUTES));
     }
 
     /** @return HasMany<Adresse, $this> */

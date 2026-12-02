@@ -1,7 +1,9 @@
 <?php
 
+use App\Auth\CodesDeConnexion;
 use App\Models\Reglage;
 use App\Models\User;
+use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\GithubProvider;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -20,23 +22,71 @@ beforeEach(function () {
     config(['app.frontend_url' => 'http://localhost:4200']);
 });
 
+/** Le code à usage unique du retour de GitHub, lu dans le fragment de l'adresse du front. */
+function codeDuRetour(TestResponse $reponse): string
+{
+    $adresse = (string) $reponse->headers->get('Location');
+    expect($adresse)->toStartWith('http://localhost:4200/connexion/github#code=');
+
+    return substr($adresse, strpos($adresse, '#code=') + strlen('#code='));
+}
+
 it('envoie le navigateur chez GitHub', function () {
     Socialite::fake('github');
 
     $this->get('/auth/github/redirect')->assertRedirect();
 });
 
-it('crée un membre au premier retour et ouvre sa session', function () {
+it('crée un membre au premier retour, et le front échange le code contre un jeton', function () {
     Socialite::fake('github', profilGithub());
 
-    $this->get('/auth/github/callback')->assertRedirect('http://localhost:4200');
+    $code = codeDuRetour($this->get('/auth/github/callback'));
 
     $user = User::query()->where('github_id', '4242')->sole();
     expect($user->pseudo)->toBe('ada')
         ->and($user->email)->toBe('ada@example.com')
         ->and($user->password)->toBeNull()
-        ->and($user->derniere_connexion_le)->not->toBeNull();
-    $this->assertAuthenticatedAs($user, 'web');
+        ->and(strlen($code))->toBe(CodesDeConnexion::LONGUEUR);
+    $this->assertGuest('web'); // pas de session : l'API ne connaît que les jetons
+
+    $jeton = $this->postJson('/api/v1/app/auth/github', ['code' => $code])
+        ->assertOk()
+        ->assertJsonPath('utilisateur.pseudo', 'ada')
+        ->json('jeton');
+
+    expect($user->fresh()->derniere_connexion_le)->not->toBeNull();
+    app('auth')->forgetGuards();
+    $this->withToken($jeton)->getJson('/api/v1/app/moi')->assertOk()->assertJsonPath('pseudo', 'ada');
+});
+
+it("le code ne sert qu'une fois, et expire au bout de 60 secondes", function () {
+    Socialite::fake('github', profilGithub());
+    $code = codeDuRetour($this->get('/auth/github/callback'));
+
+    $this->postJson('/api/v1/app/auth/github', ['code' => $code])->assertOk();
+    $this->postJson('/api/v1/app/auth/github', ['code' => $code])
+        ->assertUnauthorized()
+        ->assertJsonPath('erreurs.0.code', 'ERR_INVALID_CREDENTIALS');
+
+    $autre = codeDuRetour($this->get('/auth/github/callback'));
+    $this->travel(CodesDeConnexion::DUREE_SECONDES + 1)->seconds();
+    $this->postJson('/api/v1/app/auth/github', ['code' => $autre])->assertUnauthorized();
+});
+
+it('refuse un code inventé ou mal formé', function () {
+    $this->postJson('/api/v1/app/auth/github', ['code' => str_repeat('a', CodesDeConnexion::LONGUEUR)])
+        ->assertUnauthorized();
+    $this->postJson('/api/v1/app/auth/github', ['code' => 'court'])->assertUnprocessable();
+});
+
+it("refuse l'échange si le compte a été suspendu entre-temps", function () {
+    Socialite::fake('github', profilGithub());
+    $code = codeDuRetour($this->get('/auth/github/callback'));
+    User::query()->where('github_id', '4242')->sole()->forceFill(['suspendu_le' => now()])->save();
+
+    $this->postJson('/api/v1/app/auth/github', ['code' => $code])
+        ->assertForbidden()
+        ->assertJsonPath('erreurs.0.code', 'ERR_ACCOUNT_SUSPENDED');
 });
 
 it('retrouve le membre par son identifiant GitHub, même si son email a changé', function () {
@@ -44,9 +94,9 @@ it('retrouve le membre par son identifiant GitHub, même si son email a changé'
     $user->forceFill(['github_id' => '4242'])->save();
     Socialite::fake('github', profilGithub(email: 'nouvel-email@example.com'));
 
-    $this->get('/auth/github/callback')->assertRedirect('http://localhost:4200');
+    $code = codeDuRetour($this->get('/auth/github/callback'));
 
-    $this->assertAuthenticatedAs($user, 'web');
+    $this->postJson('/api/v1/app/auth/github', ['code' => $code])->assertOk()->assertJsonPath('utilisateur.id', (string) $user->id);
     expect(User::count())->toBe(1);
 });
 

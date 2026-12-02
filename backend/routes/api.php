@@ -72,6 +72,8 @@ Route::name('api.')->group(function () {
         Route::post('auth/inscription', [AuthController::class, 'inscription'])->middleware('throttle:20,1,inscription')->name('inscription');
         Route::post('auth/connexion', [AuthController::class, 'connexion'])->middleware('throttle:connexion')->name('connexion');
         Route::post('auth/deconnexion', [AuthController::class, 'deconnexion'])->name('deconnexion');
+        // Hors contrat : la connexion GitHub de notre bibliothèque (code à usage unique contre un jeton).
+        Route::post('auth/github', [AuthController::class, 'github'])->middleware('throttle:connexion')->name('github');
 
         // Ouvert aux visiteurs ; un membre est reconnu s'il envoie son jeton.
         Route::middleware('throttle:api-publique')->group(function () {

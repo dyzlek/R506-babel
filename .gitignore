@@ -31,3 +31,6 @@ backend/storage/*.key
 .env.*
 !.env.example
 *.key
+
+# Consignes locales pour Claude (assistant de code), gardées hors du dépôt
+CLAUDE.md

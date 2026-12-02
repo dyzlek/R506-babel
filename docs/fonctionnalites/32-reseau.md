@@ -15,8 +15,9 @@
 | Recherche réseau, une tâche par pair, état en cache | `App\Reseau\RechercheReseau`, `InterrogerPair`, événements | V15, #33 |
 | Convertir les adresses importées, `GET /app/moi/import` | `ConvertirAdressesImportees` | M12 |
 | Textes bannis dans les pages des pairs, passage d'un lien court chez un pair | `Moderation`, `LienCourtController` | #35, V11 |
+| Relever les textes bannis des pairs (toutes les 15 min) | `App\Reseau\ReleveTextesBannis`, `reseau:relever-textes-bannis` | A7, B5, #35 |
 
-Les **55 routes du contrat** sont écrites (`A_VENIR` est vide dans `ContratTest`). 522 tests verts, PHPStan sans erreur. Essai en HTTP sur un vrai serveur : il a trouvé un bug que les tests ne voyaient pas (voir « Cache » plus bas).
+Les **55 routes du contrat** sont écrites (`A_VENIR` est vide dans `ContratTest`). 531 tests verts, PHPStan sans erreur. Essai en HTTP sur un vrai serveur : il a trouvé un bug que les tests ne voyaient pas (voir « Cache » plus bas).
 
 ## Pour le lancer
 

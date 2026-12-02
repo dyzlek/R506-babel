@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\Fortify\VerifierIdentifiants;
 use App\Actions\RefuserDoublons;
+use App\Auth\CodesDeConnexion;
 use App\Exceptions\ErreurApi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConnexionRequest;
+use App\Http\Requests\EchangerCodeGithubRequest;
 use App\Http\Requests\InscriptionRequest;
 use App\Http\Resources\SessionResource;
 use App\Models\User;
@@ -74,6 +76,26 @@ class AuthController extends Controller
         }
 
         return response()->noContent();
+    }
+
+    /**
+     * Hors contrat (la connexion GitHub est un choix de notre bibliothèque) : échange le code à usage unique remis
+     * au retour de GitHub contre un jeton, avec la même réponse que la connexion par mot de passe. Code inconnu,
+     * expiré ou déjà utilisé : le même 401 vague que des identifiants faux.
+     */
+    public function github(EchangerCodeGithubRequest $request, CodesDeConnexion $codes): SessionResource
+    {
+        $membre = $codes->echanger($request->validated('code'));
+
+        if ($membre === null) {
+            throw ErreurApi::une('ERR_INVALID_CREDENTIALS', null, 'Connexion GitHub expirée, recommencez.');
+        }
+        // Suspendu entre le retour de GitHub et l'échange (60 s au plus) : même règle qu'ailleurs.
+        if ($membre->estSuspendu()) {
+            throw ErreurApi::une('ERR_ACCOUNT_SUSPENDED', null, 'Ce compte est suspendu.');
+        }
+
+        return $this->ouvrirLaSession($membre);
     }
 
     private function ouvrirLaSession(User $membre): SessionResource

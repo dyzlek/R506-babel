@@ -13,6 +13,11 @@ use Tests\ContratApi;
 /** Les routes du contrat pas encore écrites. Cette liste ne peut que raccourcir : voir le premier test. */
 const A_VENIR = [];
 
+/** Nos routes en plus du contrat, chacune avec sa raison. */
+const HORS_CONTRAT = [
+    'POST /app/auth/github', // connexion GitHub, choix de notre bibliothèque : code à usage unique contre un jeton
+];
+
 /**
  * Nos routes sous /api/v1, écrites comme dans le contrat mais sans le nom des paramètres : {collection} chez
  * nous et {id} dans le contrat sont la même route.
@@ -54,7 +59,7 @@ test('chaque route du contrat est déclarée, sauf celles de la liste A_VENIR', 
 test('aucune de nos routes n\'est en dehors du contrat', function () {
     $contrat = array_map(sansParametres(...), array_keys(ContratApi::lire()->operations()));
 
-    $enTrop = array_filter(routesDeclarees(), fn (array $ecritures) => array_intersect($ecritures, $contrat) === []);
+    $enTrop = array_filter(routesDeclarees(), fn (array $ecritures) => array_intersect($ecritures, [...$contrat, ...HORS_CONTRAT]) === []);
 
     expect($enTrop)->toBe([]);
 });

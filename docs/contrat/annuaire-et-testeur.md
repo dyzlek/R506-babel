@@ -70,7 +70,7 @@ L'URL est publique, donc n'importe qui peut l'ouvrir :
 
 À faire avant jeudi 23 h 59 :
 
-- [ ] ajouter **DamienMarill** comme collaborateur du dépôt GitHub (il est privé)
+- [ ] ajouter **DamienMarill** comme collaborateur du dépôt GitHub (consigne retirée ensuite par l'enseignant : déposer le dépôt sur Moodle suffit)
 - [ ] passer le testeur sur mrll.fr/babel et corriger jusqu'au vert
 - [ ] `git tag r506` puis `git push origin r506`, sur le bon commit
 - [ ] rendre le dépôt dans « Rendu du code » sur Moodle, **après** avoir poussé le tag

@@ -4,7 +4,6 @@ namespace App\Reseau;
 
 use App\Babel\Contrat;
 use App\Babel\RechercheLocale;
-use App\Enums\EtatBibliotheque;
 use App\Events\RechercheReseauTerminee;
 use App\Events\ResultatRechercheReseau;
 use App\Exceptions\ErreurApi;
@@ -40,7 +39,7 @@ final class RechercheReseau
         $locale = $this->recherche->chercher($texte, $mode);
 
         $pairs = Bibliotheque::query()->connues()->where('est_locale', false)->orderBy('identifiant')->get();
-        [$interroges, $absents] = $pairs->partition(fn (Bibliotheque $pair) => $this->interrogeable($pair));
+        [$interroges, $absents] = $pairs->partition(fn (Bibliotheque $pair) => $pair->estInterrogeable());
 
         $etat = new EtatRechercheReseau(
             identifiant: $identifiant,
@@ -114,17 +113,6 @@ final class RechercheReseau
     private function publier(ResultatRechercheReseau|RechercheReseauTerminee $evenement): void
     {
         rescue(fn () => event($evenement), report: true);
-    }
-
-    /**
-     * En ligne pour l'annuaire (annoncé depuis moins de 15 minutes) ET pas hors ligne pour nous (moins de
-     * 3 échecs de suite). Un pair jamais contrôlé (« inconnu ») est interrogé : c'est le seul moyen de savoir.
-     */
-    private function interrogeable(Bibliotheque $pair): bool
-    {
-        return $pair->etat !== EtatBibliotheque::HorsLigne
-            && $pair->vue_annuaire_le !== null
-            && $pair->vue_annuaire_le->greaterThan(now()->subMinutes(Contrat::ANNONCE_VALABLE_MINUTES));
     }
 
     private function dejaPris(): ErreurApi

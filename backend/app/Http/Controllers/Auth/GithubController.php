@@ -2,13 +2,12 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\CodesDeConnexion;
 use App\Babel\Contrat;
 use App\Http\Controllers\Controller;
 use App\Models\Reglage;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -20,8 +19,9 @@ use Throwable;
  *
  * Flux par code d'autorisation : redirect() envoie le navigateur chez GitHub avec un state rangé
  * en session ; callback() vérifie ce state (Socialite le fait), échange le code contre un jeton de
- * serveur à serveur (le secret ne passe jamais par le navigateur), lit le profil, puis ouvre la
- * session Laravel. Le jeton GitHub n'est pas gardé : donnée non stockée = donnée qui ne fuit pas.
+ * serveur à serveur (le secret ne passe jamais par le navigateur), lit le profil, puis remet au front un code
+ * à usage unique qu'il échange contre un jeton Sanctum (CodesDeConnexion). Le jeton GitHub n'est pas gardé :
+ * donnée non stockée = donnée qui ne fuit pas.
  *
  * Routes dans routes/web.php : elles ont besoin de la session pour le state. Jamais ->stateless().
  * On renvoie toujours vers config('app.frontend_url'), jamais vers une adresse lue dans la requête
@@ -35,7 +35,7 @@ class GithubController extends Controller
         return Socialite::driver('github')->redirect();
     }
 
-    public function callback(Request $request): RedirectResponse
+    public function callback(CodesDeConnexion $codes): RedirectResponse
     {
         try {
             $profil = Socialite::driver('github')->user();
@@ -84,12 +84,10 @@ class GithubController extends Controller
             return $this->echec('ERR_ACCOUNT_SUSPENDED');
         }
 
-        // Login déclenche l'événement Login : NoterDerniereConnexion met à jour derniere_connexion_le.
-        Auth::guard('web')->login($user);
-        // Nouvel identifiant de session après la connexion (fixation de session).
-        $request->session()->regenerate();
-
-        return redirect()->away((string) config('app.frontend_url'));
+        // L'API ne connaît que les jetons Bearer (contrat) : pas de session ici. Le front reçoit un code à usage
+        // unique (60 s) et l'échange aussitôt contre un jeton (POST /api/v1/app/auth/github). Le code est dans le
+        // fragment (#) : le navigateur ne l'envoie à aucun serveur, il ne finit ni dans un journal ni dans un Referer.
+        return redirect()->away(config('app.frontend_url').'/connexion/github#code='.$codes->emettre($user));
     }
 
     /**

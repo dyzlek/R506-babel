@@ -302,6 +302,59 @@
                 }
             }
         },
+        "/app/auth/github": {
+            "post": {
+                "operationId": "app.github",
+                "summary": "Hors contrat (la connexion GitHub est un choix de notre biblioth\u00e8que) : \u00e9change le code \u00e0 usage unique remis\nau retour de GitHub contre un jeton, avec la m\u00eame r\u00e9ponse que la connexion par mot de passe. Code inconnu,\nexpir\u00e9 ou d\u00e9j\u00e0 utilis\u00e9 : le m\u00eame 401 vague que des identifiants faux",
+                "tags": [
+                    "Auth"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/EchangerCodeGithubRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`SessionResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SessionResource"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Too many requests",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    }
+                }
+            }
+        },
         "/app/bibliotheques": {
             "get": {
                 "operationId": "app.bibliotheques.index",
@@ -3793,6 +3846,21 @@
                     "cible"
                 ],
                 "title": "CreerLienCourtRequest"
+            },
+            "EchangerCodeGithubRequest": {
+                "type": "object",
+                "description": "Le code \u00e0 usage unique remis au front au retour de GitHub.",
+                "properties": {
+                    "code": {
+                        "type": "string",
+                        "minLength": 64,
+                        "maxLength": 64
+                    }
+                },
+                "required": [
+                    "code"
+                ],
+                "title": "EchangerCodeGithubRequest"
             },
             "EtatVoteResource": {
                 "type": "object",

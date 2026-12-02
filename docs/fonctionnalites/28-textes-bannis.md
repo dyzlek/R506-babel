@@ -39,11 +39,24 @@ Le travail est dans **`App\Babel\Moderation`** :
 - **On ne republie pas un texte venu d'ailleurs** (règle 17) : chaque bibliothèque ne publie que ses propres décisions.
 - **Le texte d'une annotation n'est pas vérifié** (CDC) : il se signale (V17).
 
-## Reste à faire (milestone 3, besoin du réseau)
+## Relever les textes bannis des pairs (A7 · B5 côté client, 2 décembre)
 
-- **Relever les textes bannis des pairs** (B5 côté client) : une tâche qui appelle leur route avec le jeton et enregistre les nouveaux en `propose`. Il faut l'annuaire (#31).
-- **Vérifier les pages d'une autre bibliothèque** : il faut les lire chez elles (#34). Pour l'instant, `verifier()` les laisse de côté. Elles seront revues au passage nocturne, une fois la lecture distante en place.
-- **V21** : filtrer les collections et pages populaires des pairs avant de les afficher (#36).
+`App\Reseau\ReleveTextesBannis`, commande `reseau:relever-textes-bannis`, **toutes les 15 minutes** (un bannissement change rarement).
+
+- Pour chaque pair interrogeable (vu dans l'annuaire depuis moins de 15 minutes, pas hors ligne : `Bibliotheque::estInterrogeable()`, le même critère que la recherche réseau), `GET /textes-bannis` avec le **jeton réseau**, par `ClientPair` (2 s, réponse comparée au contrat, échecs comptés).
+- Chaque texte nouveau est rangé en **`propose`**, avec le pair comme origine et son motif. **Rien n'est appliqué tout seul** : l'administrateur décide dans `/admin/textes-bannis` (A7, avec l'aperçu). Chaque bibliothèque reste maître de sa modération.
+- **Un texte déjà connu n'est pas repris** (empreinte unique, règle 16) : déclaré ici, relevé chez un autre pair, appliqué ou **rejeté**. Une décision déjà prise n'est pas remise en cause.
+- **On ne fait pas confiance au pair** : l'empreinte est recalculée ; si elle ne correspond pas au texte, l'élément est ignoré.
+- **Un bannissement levé chez le pair** disparaît de sa liste : une proposition encore en attente venue de lui est retirée. Ce qu'on a déjà décidé ici reste.
+- **Un pair qui refuse notre jeton** (401 dans les formes du contrat) va bien : ce n'est pas compté comme un échec, sinon un jeton mal recopié mettrait tout le réseau « hors ligne » chez nous.
+- Sans `BABEL_JETON_RESEAU`, la commande n'appelle personne.
+
+Tests : `tests/Feature/ReleveTextesBannisTest.php` (7 tests, pairs simulés avec `Http::fake()`).
+
+## Fait ensuite
+
+- **Pages d'une autre bibliothèque** : lues chez elle et vérifiées à la publication (#34, [fiche 32](32-reseau.md)). Le passage nocturne ne relit encore que nos pages.
+- **V21** : collections et pages populaires des pairs filtrées par nos textes bannis avant l'affichage (#36).
 
 ## Tests
 

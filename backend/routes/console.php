@@ -23,5 +23,8 @@ Schedule::command('liens-courts:nettoyer')->daily();
 Schedule::command('reseau:annoncer')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('reseau:controler')->everyFiveMinutes()->withoutOverlapping();
 
+// A7 · B5 : les textes bannis des pairs, proposés à l'administrateur. Un bannissement change rarement : 15 minutes.
+Schedule::command('reseau:relever-textes-bannis')->everyFifteenMinutes()->withoutOverlapping();
+
 // M12 : les adresses importées qui désignent encore une autre bibliothèque, réessayées tant qu'il en reste.
 Schedule::job(new ConvertirAdressesImportees)->everyTenMinutes();
