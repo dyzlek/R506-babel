@@ -5,6 +5,10 @@ namespace Tests;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
 
+/**
+ * La base de tous les tests (tests/Pest.php la donne aux tests Feature). Deux garde-fous pour toute la suite :
+ * aucun appel réseau réel, et chaque réponse de l'API comparée au contrat commun.
+ */
 abstract class TestCase extends BaseTestCase
 {
     protected function setUp(): void

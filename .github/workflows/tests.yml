@@ -42,14 +42,12 @@ jobs:
       - name: Installer les dépendances PHP
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      # Clé jetable : babel:cle tire une clé neuve dans le .env de la machine de CI, qui disparaît à la fin.
-      # Jamais la vraie clé de la bibliothèque, ni dans ce fichier ni dans les secrets GitHub :
-      # les tests n'ont besoin que d'une clé valide, pas de la nôtre.
+      # La même commande que chez le correcteur : .env copié de .env.example, APP_KEY et BABEL_KEY tirées.
+      # Clés jetables : elles disparaissent avec la machine de CI. Jamais la vraie clé de la bibliothèque,
+      # ni dans ce fichier ni dans les secrets GitHub : les tests n'ont besoin que d'une clé valide.
       - name: Préparer le .env de test (APP_KEY et BABEL_KEY jetables)
         run: |
-          cp .env.example .env
-          php artisan key:generate --no-interaction
-          php artisan babel:cle --no-interaction
+          php artisan babel:preparer --no-interaction
           php artisan babel:verifier
 
       # Juste après un clone et « composer install », comme chez le correcteur : ni npm ni build
