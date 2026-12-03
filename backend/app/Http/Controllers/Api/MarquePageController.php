@@ -15,12 +15,16 @@ use App\Models\MarquePage;
 use App\Models\User;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Database\UniqueConstraintViolationException; // lancée quand un index unique de la base refuse une ligne
 use Illuminate\Http\Response;
 use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Illuminate\Routing\Attributes\Controllers\Middleware;
 
-/** Marque-pages (M2, M3, M13, règle 7), réservés aux membres connectés. */
+/**
+ * Marque-pages (M2, M3, M13, règle 7), réservés aux membres connectés.
+ *
+ * Routes (apiResource) : GET /app/moi/marque-pages, POST, PATCH /{id}, DELETE /{id}.
+ */
 #[Middleware('auth:sanctum')]
 class MarquePageController extends Controller
 {
@@ -33,9 +37,12 @@ class MarquePageController extends Controller
      */
     public function index(MarquePagesRequest $request, #[CurrentUser] User $membre): LotResource
     {
+        // Les deux filtres facultatifs de l'URL : ?bibliotheque=… et ?livre=…
         $bibliotheque = $request->validated('bibliotheque');
         $livre = $request->validated('livre');
 
+        // when(condition, fn) : ajoute la partie de requête seulement si la condition est vraie.
+        // whereRelation('adresse.bibliotheque', 'identifiant', …) : filtre sur une colonne d'une table liée.
         $marquePages = $membre->marquePages()
             ->when($bibliotheque !== null, fn (Builder $q) => $q
                 ->whereRelation('adresse.bibliotheque', 'identifiant', $bibliotheque))
@@ -66,6 +73,7 @@ class MarquePageController extends Controller
             throw ErreurApi::une('ERR_ALREADY_EXISTS', 'adresse', 'Cette page est déjà dans vos marque-pages.');
         }
 
+        // Une Resource tout juste créée répond 201 (Laravel le sait : le modèle vient d'être créé).
         return new MarquePageResource($marquePage->load('adresse.bibliotheque'));
     }
 

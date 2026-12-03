@@ -23,6 +23,9 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
  *
  * Le texte d'une annotation n'est pas vérifié automatiquement : il se signale (V17). C'est la PAGE annotée
  * qui est comparée aux textes bannis, quand l'annotation est publique.
+ *
+ * Un contrôleur « ressource » : index (liste), store (créer), update (modifier), destroy (supprimer),
+ * déclarés en une ligne par Route::apiResource dans routes/api.php.
  */
 #[Middleware('auth:sanctum')]
 class AnnotationController extends Controller
@@ -45,6 +48,8 @@ class AnnotationController extends Controller
         $page = $designation->page($request->validated('adresse'), $request->validated('bibliotheque'));
 
         // Plusieurs annotations du même membre sur la même page sont permises : le MLD n'a pas d'unicité.
+        // create() à travers la relation remplit user_id tout seul. safe()->only([...]) : seulement ces
+        // champs validés, rien d'autre de la requête.
         $annotation = $membre->annotations()->create([
             'adresse_id' => $page->id,
             ...$request->safe()->only(['contenu', 'est_publique']),
@@ -56,6 +61,10 @@ class AnnotationController extends Controller
     /**
      * M6 : modifier le texte ou la visibilité. Une annotation masquée par l'administrateur le reste
      * (masque_le n'est pas modifiable ici) : la réécrire ne la fait pas réapparaître.
+     *
+     * Annotation $annotation : Laravel cherche l'annotation dont l'id est dans l'URL (« liaison de modèle »),
+     * ou répond 404. #[Authorize('update', 'annotation')] demande ensuite à AnnotationPolicy::update si ce
+     * membre a le droit (sinon 404 aussi, pour ne pas avouer qu'elle existe).
      */
     #[Authorize('update', 'annotation')]
     public function update(ModifierAnnotationRequest $request, Annotation $annotation, Moderation $moderation): AnnotationResource
@@ -77,6 +86,7 @@ class AnnotationController extends Controller
     /** Étape 3 de la modération : publier, c'est faire comparer la page visée aux textes bannis appliqués. */
     private function verifiee(Annotation $annotation, Moderation $moderation): AnnotationResource
     {
+        // load : charge les relations dont la Resource a besoin (l'auteur, l'adresse et sa bibliothèque).
         $annotation->load(['user', 'adresse.bibliotheque']);
 
         if ($annotation->est_publique) {

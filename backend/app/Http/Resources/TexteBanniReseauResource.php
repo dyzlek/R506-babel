@@ -21,6 +21,7 @@ class TexteBanniReseauResource extends JsonResource
             'texte' => $this->texte,
             'empreinte' => $this->empreinte,
             'motif' => $this->motif,
+            // Le contrat dit « banni_le » ce que notre table appelle decide_le : la Resource fait le lien.
             'banni_le' => $this->decide_le?->toIso8601String(),
         ];
     }

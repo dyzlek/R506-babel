@@ -19,6 +19,7 @@ class RecherchePasseeResource extends JsonResource
         return [
             'id' => (string) $this->id,
             'texte' => $this->texte,
+            // mode et portee sont des enums PHP : ->value donne leur texte (« exact », « locale »…).
             'mode' => $this->mode->value,
             'portee' => $this->portee->value,
             'cree_le' => $this->created_at?->toIso8601String(),

@@ -3,7 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Exceptions\ErreurApi;
-use Closure;
+use Closure;     // le type d'une fonction anonyme : ici, « la suite » de la requête
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -13,12 +13,16 @@ use Symfony\Component\HttpFoundation\Response;
  * Le jeton est commun aux dix bibliothèques et gardé dans la configuration du serveur (BABEL_JETON_RESEAU
  * dans le .env), jamais en base ni dans le dépôt. Ce n'est pas un jeton Sanctum : il ne désigne pas un
  * membre, il prouve seulement qu'on fait partie du réseau.
+ *
+ * Un middleware est un filtre posé devant un contrôleur : handle() reçoit la requête, et soit il la refuse
+ * (ici en lançant une ErreurApi), soit il la laisse continuer avec $next($request).
  */
 class ExigerJetonReseau
 {
     public function handle(Request $request, Closure $next): Response
     {
         $attendu = config('bibliotheque.jeton_reseau');
+        // bearerToken() : ce qui suit « Bearer » dans l'en-tête Authorization (ou null).
         $recu = $request->bearerToken();
 
         // hash_equals : comparaison en temps constant. Avec ===, le temps de réponse trahirait combien de
@@ -38,6 +42,7 @@ class ExigerJetonReseau
             );
         }
 
+        // Le jeton est bon : la requête continue vers le contrôleur.
         return $next($request);
     }
 }

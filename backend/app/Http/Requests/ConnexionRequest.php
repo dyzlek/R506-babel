@@ -19,6 +19,7 @@ class ConnexionRequest extends FormRequest
     /** @return array<string, list<string>> */
     public function rules(): array
     {
+        // required : le champ doit être présent et non vide ; string : ce doit être un texte.
         return [
             'email' => ['required', 'string'],
             'mot_de_passe' => ['required', 'string'],

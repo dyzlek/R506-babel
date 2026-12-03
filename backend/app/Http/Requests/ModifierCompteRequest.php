@@ -15,6 +15,8 @@ use Illuminate\Validation\Rule;
  */
 class ModifierCompteRequest extends FormRequest
 {
+    // On utilise le trait, mais sa méthode prepareForValidation est renommée exigerUnChamp ici :
+    // la classe a sa propre prepareForValidation (plus bas), qui l'appelle puis fait autre chose.
     use ModifieAuMoinsUnChamp {
         prepareForValidation as exigerUnChamp;
     }
@@ -26,8 +28,9 @@ class ModifierCompteRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->exigerUnChamp();
+        $this->exigerUnChamp(); // au moins un champ envoyé
 
+        // L'email est rangé en minuscules (comme à l'inscription).
         if (is_string($this->input('email'))) {
             $this->merge(['email' => Str::lower($this->input('email'))]);
         }
@@ -40,6 +43,7 @@ class ModifierCompteRequest extends FormRequest
             'pseudo' => ['filled', 'string', 'max:'.Contrat::PSEUDO_MAX],
             'email' => ['filled', 'string', 'email', 'max:255'],
             'mot_de_passe' => ['filled', 'string', 'min:'.Contrat::MOT_DE_PASSE_MIN],
+            // requiredIf(condition) : obligatoire seulement si la condition est vraie.
             'mot_de_passe_actuel' => [Rule::requiredIf($this->demandeUneConfirmation()), 'string'],
         ];
     }

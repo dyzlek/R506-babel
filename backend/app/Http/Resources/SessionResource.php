@@ -22,7 +22,9 @@ class SessionResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
+            // Le jeton en clair, montré cette seule fois : la base n'en garde qu'une empreinte.
             'jeton' => $this->jeton,
+            // Le front le renverra dans l'en-tête « Authorization: Bearer <jeton> ».
             'type' => 'Bearer',
             'utilisateur' => new UtilisateurResource($this->resource),
         ];

@@ -9,7 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /** M6 : annoter une page, d'ici ou d'ailleurs, en public ou en privé. */
 class AnnoterRequest extends FormRequest
 {
-    use DesigneUnePage;
+    use DesigneUnePage; // apporte reglesDeLaPage() : « adresse » et « bibliotheque »
 
     /** Tout membre connecté peut annoter : auth:sanctum suffit (seuls les membres annotent). */
     public function authorize(): bool

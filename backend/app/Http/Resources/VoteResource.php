@@ -18,6 +18,7 @@ class VoteResource extends JsonResource
     {
         return [
             ...$this->adresse->designation(),
+            // +1 ou -1 (tenu aussi par un CHECK en base).
             'valeur' => $this->valeur,
             'cree_le' => $this->created_at?->toIso8601String(),
         ];

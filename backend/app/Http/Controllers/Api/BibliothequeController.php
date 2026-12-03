@@ -20,6 +20,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Pour une autre bibliothèque, c'est NOTRE serveur qui l'appelle (ClientPair), jamais le navigateur : la réponse
  * est vérifiée contre le contrat, filtrée par nos textes bannis, et rien n'est enregistré. Pour la nôtre (notre
  * propre identifiant), on répond comme la porte réseau, sans appel.
+ *
+ * Routes : GET /app/bibliotheques, puis /app/bibliotheques/{identifiant}/collections, …/collections/{id}
+ * et …/pages-populaires.
  */
 class BibliothequeController extends Controller
 {
@@ -28,7 +31,7 @@ class BibliothequeController extends Controller
     {
         $bibliotheques = Bibliotheque::query()
             ->connues()
-            ->orderByDesc('est_locale')
+            ->orderByDesc('est_locale') // true (1) avant false (0) : la nôtre d'abord
             ->orderBy('identifiant')
             ->get();
 
@@ -40,9 +43,11 @@ class BibliothequeController extends Controller
     {
         $bibliotheque = $this->bibliotheque($identifiant);
         if ($bibliotheque->est_locale) {
+            // La nôtre : on réutilise le contrôleur de la porte réseau. app(X::class) demande l'objet au conteneur.
             return app(CollectionPubliqueController::class)->index($request);
         }
 
+        // Un pair : on lui pose la question, et on renvoie sa réponse (déjà vérifiée par ClientPair).
         return response()->json($client->lire($bibliotheque, '/collections', 'ListeCollections', [
             'lot' => $request->lot(),
             'taille' => $request->taille(),
@@ -66,6 +71,7 @@ class BibliothequeController extends Controller
         }
 
         $collection = $client->lire($bibliotheque, '/collections/'.$id, 'Collection');
+        // On remplace la liste des pages par celles qu'on peut montrer, et on recompte.
         $collection['pages'] = $this->montrables((array) $collection['pages'], $moderation);
         $collection['nombre_pages'] = count($collection['pages']); // « le nombre de pages montrées »
 
@@ -77,6 +83,7 @@ class BibliothequeController extends Controller
     {
         $bibliotheque = $this->bibliotheque($identifiant);
         if ($bibliotheque->est_locale) {
+            // Un contrôleur invocable s'appelle comme une fonction : objet($request).
             return app(PagesPopulairesController::class)($request);
         }
 
@@ -104,8 +111,9 @@ class BibliothequeController extends Controller
     private function montrables(array $pages, Moderation $moderation): array
     {
         $designees = array_map(fn (array $page) => new PageDesignee($page['bibliotheque'], $page['adresse']), $pages);
-        $montrer = $moderation->montrables($designees);
+        $montrer = $moderation->montrables($designees); // [place => true/false]
 
+        // ARRAY_FILTER_USE_KEY : la fonction reçoit la clé (la place $i), pas la valeur.
         return array_values(array_filter($pages, fn (int $i) => $montrer[$i], ARRAY_FILTER_USE_KEY));
     }
 }

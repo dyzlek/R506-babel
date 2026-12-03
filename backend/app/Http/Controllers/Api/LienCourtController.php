@@ -28,6 +28,10 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
 
 /**
  * Liens courts (V11, V12, règle 11). Un visiteur en crée et en ouvre ; seul un membre retrouve les siens.
+ *
+ * Un lien court, c'est un petit code (le « slug », 8 caractères) qui mène à une page, un livre ou une
+ * collection. Routes : POST /app/liens-courts (créer), GET /app/liens-courts/{slug} (ouvrir),
+ * GET /app/moi/liens-courts (mes liens), DELETE /app/moi/liens-courts/{slug} (supprimer).
  */
 class LienCourtController extends Controller
 {
@@ -56,14 +60,16 @@ class LienCourtController extends Controller
     {
         /** @var User|null $auteur */
         $auteur = $request->user('sanctum');
-        $passage = $request->validated('passage');
+        $passage = $request->validated('passage'); // un extrait de la page à surligner (facultatif)
 
+        // Un nouvel objet LienCourt, pas encore enregistré.
         $lien = new LienCourt([
             'passage' => $passage,
             'expire_le' => $this->expiration($request->validated('expire_le'), $auteur),
         ]);
-        $lien->user()->associate($auteur);
+        $lien->user()->associate($auteur); // l'auteur, ou null pour un visiteur
 
+        // Deux sortes de cible : une adresse (page ou livre) ou une collection.
         if ($request->validated('cible.type') === 'adresse') {
             $adresse = $designation->pageOuLivre($request->validated('cible.adresse'), $request->validated('cible.bibliotheque'));
             if ($passage !== null) {
@@ -97,6 +103,7 @@ class LienCourtController extends Controller
      */
     public function show(Request $request, string $slug): LienCourtOuvertResource
     {
+        // On charge en même temps tout ce que la réponse affichera (pas de N+1).
         $lien = LienCourt::query()
             ->with(['adresse.bibliotheque', 'collection.pagesMontrees.bibliotheque'])
             ->where('slug', $slug)
@@ -125,6 +132,7 @@ class LienCourtController extends Controller
     {
         /** @var User $membre */
         $membre = $request->user();
+        // firstOrFail : le premier résultat, ou 404 s'il n'y en a pas.
         $membre->liensCourts()->where('slug', $slug)->firstOrFail()->delete();
 
         return response()->noContent();
@@ -138,9 +146,10 @@ class LienCourtController extends Controller
     {
         $date = $demandee === null ? null : DateHeure::lire($demandee);
         if ($auteur !== null) {
-            return $date;
+            return $date; // un membre : sa date, ou null (jamais d'expiration)
         }
 
+        // Un visiteur : au plus « maintenant + 30 jours » (réglable dans config/bibliotheque.php).
         $jours = config()->integer('bibliotheque.jours_avant_expiration_lien_visiteur');
         $maximum = CarbonImmutable::now()->addDays($jours);
         if ($date !== null && $date->greaterThan($maximum)) {
@@ -163,6 +172,7 @@ class LienCourtController extends Controller
         // La page est lue là où elle est : avec le moteur pour une des nôtres, chez le pair (POST /lectures)
         // sinon. Un pair qui ne répond pas laisse le passage non vérifié : le contrat ne prévoit pas de 502 ici,
         // et refuser le lien parce qu'un autre serveur est éteint punirait la personne pour rien.
+        // « [$texte] = … » : on prend le premier (et seul) élément de la liste renvoyée.
         [$texte] = $lecteur->lire([new PageDesignee($adresse->bibliotheque->identifiant, $adresse->ecriture())]);
         if ($texte !== null && ! str_contains($texte, $passage)) {
             throw ErreurApi::parametre('passage', 'Ce passage ne figure pas dans la page.');
@@ -175,6 +185,7 @@ class LienCourtController extends Controller
      */
     private function collectionVisee(string $id, ?User $auteur): Collection
     {
+        // WHERE id = ? AND (visible par tous OR user_id = <auteur>)
         return Collection::query()
             ->whereKey($id)
             ->where(function (Builder $q) use ($auteur): void {
@@ -192,6 +203,7 @@ class LienCourtController extends Controller
      */
     private function enregistrerAvecUnSlugLibre(LienCourt $lien): void
     {
+        // for sans condition d'arrêt (« ; ; ») : on sort par le return (réussi) ou le throw (5 échecs).
         for ($essai = 1; ; $essai++) {
             $lien->slug = LienCourt::nouveauSlug();
             try {

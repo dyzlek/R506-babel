@@ -23,12 +23,14 @@ class LienCourtOuvertResource extends JsonResource
 
         return [
             'slug' => $this->slug,
+            // Pas d'adresse : le lien vise une collection. Sinon : une page ou un livre.
             'cible' => $adresse === null
                 ? ['type' => 'collection', 'collection' => new CollectionPubliqueResource($this->collection)]
                 : [
                     'type' => 'adresse',
                     ...$adresse->designation(),
                     'niveau' => $adresse->estUnLivre() ? 'livre' : 'page',
+                    // « . » colle deux textes : un livre « …-v3 » devient « …-v3:1 » (sa première page).
                     'adresse_a_ouvrir' => $adresse->ecriture().($adresse->estUnLivre() ? ':1' : ''),
                 ],
             'passage' => $this->passage,

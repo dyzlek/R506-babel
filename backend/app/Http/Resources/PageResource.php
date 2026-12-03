@@ -19,6 +19,7 @@ class PageResource extends JsonResource
         return [
             'bibliotheque' => $this->resource->bibliotheque,
             'adresse' => $this->resource->adresse,
+            // Les 3 200 caractères rendus par le moteur ; jamais enregistrés en base.
             'texte' => $this->resource->texte,
         ];
     }

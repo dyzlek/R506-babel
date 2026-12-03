@@ -15,6 +15,8 @@ use Illuminate\Support\Arr;
 
 /**
  * V15 : chercher sur tout le réseau. Le travail est dans App\Reseau\RechercheReseau ; ici, seulement HTTP.
+ *
+ * store() : POST /app/recherches-reseau (lancer) ; show() : GET /app/recherches-reseau/{identifiant} (relire).
  */
 class RechercheReseauController extends Controller
 {
@@ -33,16 +35,19 @@ class RechercheReseauController extends Controller
         ActiviteJour::compter('recherches');
 
         // Le schéma RechercheReseauLancee : l'état de départ, sans « etat » ni « resultats », plus le délai et le canal.
+        // Arr::only garde seulement les clés listées ; « ... » les recopie dans le nouveau tableau.
+        // Le 2e argument de json() est le statut HTTP : 202.
         return response()->json([
             ...Arr::only($etat->versTableau(), ['identifiant', 'texte_normalise', 'mode', 'locale', 'interroges', 'absents']),
             'delai_pair_ms' => Contrat::DELAI_PAIR_MS,
-            'canal' => 'recherche-reseau.'.$etat->identifiant,
+            'canal' => 'recherche-reseau.'.$etat->identifiant, // le canal WebSocket où écouter les résultats
         ], 202);
     }
 
     /** L'état et les résultats déjà arrivés : pour rattraper un événement manqué, ou sans temps réel. */
     public function show(string $identifiant, RechercheReseau $recherches): JsonResponse
     {
+        // Inconnue ou expirée : 404.
         $etat = $recherches->etat($identifiant) ?? throw ErreurApi::introuvable('identifiant');
 
         return response()->json($etat->versTableau());

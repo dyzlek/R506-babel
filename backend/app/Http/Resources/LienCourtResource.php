@@ -19,6 +19,7 @@ class LienCourtResource extends JsonResource
     {
         return [
             'slug' => $this->slug,
+            // Pas d'adresse : le lien vise une collection, on ne donne que son id. Sinon : une page ou un livre.
             'cible' => $this->adresse === null
                 ? ['type' => 'collection', 'id' => (string) $this->collection_id]
                 : [

@@ -8,6 +8,8 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * M4 : la liste complète des pages, dans le nouvel ordre. Réordonner, retirer ou dédoubler une page, c'est
  * renvoyer la liste voulue : un seul appel, et jamais de trou ni de doublon de position.
+ *
+ * Exemple : {"pages": [{"adresse": "0-w1-s1-v1:2"}, {"adresse": "0-w1-s1-v1:1", "bibliotheque": "alban-babel"}]}
  */
 class RangerPagesRequest extends FormRequest
 {
@@ -26,7 +28,7 @@ class RangerPagesRequest extends FormRequest
         return [
             // present : une liste vide est permise (vider la collection), un champ absent ne l'est pas.
             'pages' => ['present', 'array', 'list', 'max:'.self::MAX_PAGES],
-            'pages.*' => ['array'],
+            'pages.*' => ['array'],                       // chaque élément est un objet
             'pages.*.adresse' => ['present', 'string'], // F5 ensuite, dans App\Babel\Designation
             'pages.*.bibliotheque' => ['nullable', 'string', 'regex:'.Contrat::IDENTIFIANT],
         ];

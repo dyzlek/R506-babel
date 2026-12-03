@@ -18,17 +18,19 @@ use Illuminate\Http\JsonResponse;
  */
 class PagesPopulairesController extends Controller
 {
+    /** ListeRequest valide le paramètre « taille » (combien de pages, 20 par défaut, 50 au plus). */
     public function __invoke(ListeRequest $request): JsonResponse
     {
         // Deux sous-requêtes (avecScore) dans UNE requête SQL, quel que soit le nombre de pages.
         $pages = Adresse::query()
-            ->whereNotNull('page')
-            ->whereNull('texte_banni_id')
-            ->where(fn (Builder $q) => $q->has('votes')->orHas('marquePages'))
-            ->avecScore()
-            ->with('bibliotheque')
+            ->whereNotNull('page')                                         // des pages, pas des livres
+            ->whereNull('texte_banni_id')                                  // aucune page marquée d'un texte banni
+            ->where(fn (Builder $q) => $q->has('votes')->orHas('marquePages')) // au moins un vote ou un marque-page
+            ->avecScore()                                                  // ajoute la somme des votes et le nombre de marque-pages
+            ->with('bibliotheque')                                         // charge la bibliothèque en même temps (pas de N+1)
+            // Tri par score : coalesce(x, 0) remplace « null » (aucun vote) par 0.
             ->orderByRaw('coalesce(votes_sum_valeur, 0) + marque_pages_count desc')
-            ->orderBy('id')
+            ->orderBy('id')                                                // à score égal, un ordre stable
             ->limit($request->taille())
             ->get();
 

@@ -11,7 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class AjouterPageRequest extends FormRequest
 {
-    use DesigneUnePage;
+    use DesigneUnePage; // apporte reglesDeLaPage() : « adresse » et « bibliotheque »
 
     /** Le droit (c'est bien sa collection) est vérifié par CollectionPolicy. */
     public function authorize(): bool
@@ -24,6 +24,7 @@ class AjouterPageRequest extends FormRequest
     {
         return [
             ...$this->reglesDeLaPage(),
+            // filled : facultatif, mais pas vide s'il est envoyé ; min:1 : au moins 1.
             'position' => ['filled', 'integer:strict', 'min:1'],
         ];
     }

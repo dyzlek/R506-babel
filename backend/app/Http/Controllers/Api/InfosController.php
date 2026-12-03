@@ -12,6 +12,7 @@ use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
+/** GET /api/v1/app/infos : ce que le front Angular lit au démarrage. */
 class InfosController extends Controller
 {
     /**
@@ -25,8 +26,9 @@ class InfosController extends Controller
     public function __invoke(Request $request, IdentiteLocale $identite): JsonResponse
     {
         return response()->json([
+            // Les champs de l'identité (identifiant, nom…), recopiés au début de la réponse.
             ...(new IdentiteResource($identite->lire()))->toArray($request),
-            'inscriptions_ouvertes' => Reglage::inscriptionsOuvertes(),
+            'inscriptions_ouvertes' => Reglage::inscriptionsOuvertes(), // réglage modifiable dans le back-office
             'constantes' => [
                 'alphabet' => Moteur::ALPHABET,
                 'longueur_page' => Moteur::LONGUEUR_PAGE,
@@ -70,6 +72,7 @@ class InfosController extends Controller
             return null;
         }
 
+        // La configuration de la connexion « reverb » (un tableau, lu dans config/broadcasting.php).
         $reverb = config('broadcasting.connections.reverb');
         $scheme = $reverb['options']['scheme'] ?? 'https';
 
@@ -78,7 +81,7 @@ class InfosController extends Controller
             'cle' => (string) $reverb['key'],
             'hote' => (string) $reverb['options']['host'],
             'port' => (int) $reverb['options']['port'],
-            'tls' => $scheme === 'https',
+            'tls' => $scheme === 'https', // connexion chiffrée (wss://) si le serveur est en https
         ];
     }
 }

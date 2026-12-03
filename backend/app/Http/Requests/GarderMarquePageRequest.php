@@ -10,6 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /** M2 · M13 : garder une page, d'ici ou d'ailleurs, avec un titre facultatif. */
 class GarderMarquePageRequest extends FormRequest
 {
+    // Le trait apporte reglesDeLaPage() : les règles communes « adresse » + « bibliotheque ».
     use DesigneUnePage;
 
     /** Tout membre connecté peut garder une page : auth:sanctum suffit. */

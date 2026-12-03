@@ -21,7 +21,9 @@ class LirePagesRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // list : une liste JSON [ … ] (pas un objet) ; min:1 et max:50 : sa taille.
             'adresses' => ['required', 'array', 'list', 'min:1', 'max:'.Contrat::LECTURES_MAX],
+            // « adresses.* » : chaque élément de la liste doit être un texte.
             'adresses.*' => ['string'],
         ];
     }
