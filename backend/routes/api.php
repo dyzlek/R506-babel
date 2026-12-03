@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\RechercheReseauController;
 use App\Http\Controllers\Api\SignalementController;
 use App\Http\Controllers\Api\TextesBannisReseauController;
 use App\Http\Controllers\Api\VoteController;
+use App\Http\Middleware\PasDeCache;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -49,7 +50,7 @@ Route::name('api.')->group(function () {
         Route::get('collections', [CollectionPubliqueController::class, 'index'])->name('collections.index');    // B3
         Route::get('collections/{id}', [CollectionPubliqueController::class, 'show'])->name('collections.show'); // B3
         Route::get('pages-populaires', PagesPopulairesController::class)->name('pages-populaires');  // B4
-        Route::get('textes-bannis', TextesBannisReseauController::class)->name('textes-bannis');     // B5 : jeton réseau
+        Route::get('textes-bannis', TextesBannisReseauController::class)->middleware(PasDeCache::class)->name('textes-bannis');     // B5 : jeton réseau
     });
 
     /* ========== Porte application (/api/v1/app) ========== */
@@ -67,7 +68,7 @@ Route::name('api.')->group(function () {
         // Ouvert aux visiteurs ; un membre est reconnu s'il envoie son jeton.
         Route::middleware('throttle:api-publique')->group(function () {
             Route::get('infos', InfosController::class)->name('infos');                                // V19, V20, A8 : la configuration
-            Route::get('hasard', HasardController::class)->name('hasard');                             // V9 (avant pages/{adresse})
+            Route::get('hasard', HasardController::class)->middleware(PasDeCache::class)->name('hasard');                             // V9 (avant pages/{adresse})
             Route::get('pages/{adresse}', LirePageController::class)->name('pages.show');              // V1, V14
             Route::post('recherches', [RechercheController::class, 'application'])->name('recherches'); // V4 à V6, M8
             Route::get('liens-courts/{slug}', [LienCourtController::class, 'show'])->name('liens-courts.show'); // V12
@@ -125,7 +126,7 @@ Route::name('api.')->group(function () {
             });
 
             Route::controller(ExportCompteController::class)->group(function () {
-                Route::get('export', 'export')->name('export');          // M11
+                Route::get('export', 'export')->middleware(PasDeCache::class)->name('export');          // M11
                 Route::post('import', 'import')->name('import');         // M12
                 Route::get('import', 'etatImport')->name('import.show');
             });

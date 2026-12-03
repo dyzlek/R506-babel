@@ -71,7 +71,7 @@ class GithubController extends Controller
         // Deux précautions de plus sur cette réponse : ne pas la garder en cache, et ne transmettre aucune adresse
         // d'origine à la page suivante. Le jeton, lui, expire au bout de 30 jours (config/sanctum.php).
         return redirect()->away(config('app.frontend_url').'/connexion/github#jeton='.rawurlencode($jeton))
-            ->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
+            ->header('Referrer-Policy', 'no-referrer'); // no-store : le middleware PasDeCache (routes/web.php)
     }
 
     /**

@@ -19,7 +19,7 @@ it('tire l\'adresse d\'une de nos pages, sans son texte', function () {
 it('tire une autre page à chaque appel et interdit la mise en cache', function () {
     $premiere = $this->getJson('/api/v1/app/hasard');
 
-    expect($premiere->headers->get('Cache-Control'))->toContain('no-store')
+    expect($premiere->headers->get('Cache-Control'))->toBe('no-store')
         ->and($this->getJson('/api/v1/app/hasard')->json('adresse'))->not->toBe($premiere->json('adresse'));
 });
 

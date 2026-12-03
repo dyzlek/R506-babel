@@ -29,9 +29,7 @@ class TextesBannisReseauController extends Controller
             ->orderBy('id')
             ->get();
 
-        // no-store : une liste réservée aux porteurs du jeton ne doit rester dans aucun cache.
-        return response()
-            ->json(['elements' => TexteBanniReseauResource::collection($textes)])
-            ->header('Cache-Control', 'no-store');
+        // Cache-Control: no-store (contrat) : posé par le middleware PasDeCache, dans routes/api.php.
+        return response()->json(['elements' => TexteBanniReseauResource::collection($textes)]);
     }
 }
