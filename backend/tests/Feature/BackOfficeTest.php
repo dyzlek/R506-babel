@@ -74,6 +74,23 @@ describe('A1 · A2 · A3 : les comptes', function () {
         $connecter()->assertOk();
     });
 
+    test('A2 un jeton encore en base ne sert plus dès que le compte est suspendu, même sans suspendre()', function () {
+        $jeton = $this->membre->createToken('bruno')->plainTextToken;
+        $this->withToken($jeton)->getJson('/api/v1/app/moi')->assertOk();
+
+        // Suspension posée sans passer par suspendre() : les jetons restent en base.
+        $this->membre->forceFill(['suspendu_le' => now()])->save();
+        app('auth')->forgetGuards();
+
+        $this->withToken($jeton)->getJson('/api/v1/app/moi')
+            ->assertUnauthorized()
+            ->assertJsonPath('erreurs.0.code', 'ERR_UNAUTHENTICATED');
+
+        $this->membre->retablir();
+        app('auth')->forgetGuards();
+        $this->withToken($jeton)->getJson('/api/v1/app/moi')->assertOk();
+    });
+
     test('A3 promouvoir fait un admin', function () {
         $this->membre->promouvoir();
 

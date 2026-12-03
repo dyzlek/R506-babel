@@ -11,6 +11,7 @@
   - **A2** : actions **Suspendre** (avec confirmation), **Rétablir**, **Supprimer** ;
   - **A3** : action **Promouvoir admin**.
 - Les actions appellent des méthodes du modèle : `User::suspendre()`, `retablir()`, `promouvoir()`.
+- Un compte suspendu est aussi refusé **à chaque requête** : `Sanctum::authenticateAccessTokensUsing()` (dans `AppServiceProvider`) rend invalide le jeton d'un compte suspendu, donc 401 `ERR_UNAUTHENTICATED` comme un jeton inconnu. `suspendre()` efface déjà les jetons ; ce contrôle couvre une suspension posée autrement (tinker, base modifiée). Pas de 403 : le contrat ne le prévoit qu'à la connexion et à l'inscription.
 
 ## Pourquoi
 
