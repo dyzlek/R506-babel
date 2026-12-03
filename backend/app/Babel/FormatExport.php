@@ -16,6 +16,10 @@ use Babel\Moteur\Moteur;
  *
  * Le schéma se lit comme le fichier : un tableau [nom => …] est un objet qui a exactement ces champs, un
  * tableau [[…]] est une liste, et un texte est le nom d'un type vérifié par typeRespecte().
+ *
+ * Exemple : 'marque_pages' => [[ 'adresse' => 'page', … ]] veut dire « marque_pages est une liste d'objets,
+ * chacun avec un champ adresse qui doit être une adresse de page valide ».
+ * Le parcours est récursif : parcourir() s'appelle lui-même pour chaque niveau du fichier.
  */
 final class FormatExport
 {
@@ -24,8 +28,10 @@ final class FormatExport
     /** On s'arrête là : un fichier truqué pourrait produire des millions d'erreurs et saturer la mémoire. */
     private const ERREURS_MAX = 100;
 
+    // Une page désignée : sa bibliothèque et son adresse. Réutilisé plus bas avec « ...self::PAGE ».
     private const PAGE = ['bibliotheque' => 'identifiant', 'adresse' => 'page'];
 
+    // La description complète du fichier attendu.
     private const SCHEMA = [
         'format' => 'format',
         'exporte_le' => 'date',
@@ -64,9 +70,14 @@ final class FormatExport
         'collection' => ['type' => 'texte', 'collection' => 'entier positif'],
     ];
 
-    /** @var list<array{code: string, champ: ?string, message: string}> */
+    /**
+     * Les erreurs trouvées pendant le parcours (vidée à chaque vérification).
+     *
+     * @var list<array{code: string, champ: ?string, message: string}>
+     */
     private array $erreurs = [];
 
+    // F5, pour vérifier les adresses contenues dans le fichier.
     public function __construct(private readonly Validateur $validateur) {}
 
     /**
@@ -77,20 +88,27 @@ final class FormatExport
     public function verifier(array $fichier): void
     {
         $this->erreurs = [];
-        $this->parcourir($fichier, self::SCHEMA, '');
+        $this->parcourir($fichier, self::SCHEMA, ''); // '' : on part de la racine du fichier
 
         if ($this->erreurs !== []) {
             throw new ErreurApi($this->erreurs);
         }
     }
 
-    /** @param  string|array<mixed>  $schema */
+    /**
+     * Vérifie une valeur du fichier contre la partie du schéma qui la décrit.
+     * « string|array » : le schéma est soit un nom de type (texte), soit un tableau (objet ou liste).
+     *
+     * @param  string|array<mixed>  $schema
+     */
     private function parcourir(mixed $valeur, string|array $schema, string $chemin): void
     {
+        // Trop d'erreurs déjà : on arrête de chercher.
         if (count($this->erreurs) >= self::ERREURS_MAX) {
             return;
         }
 
+        // Cas particulier : la cible d'un lien court. On regarde son type pour choisir le bon schéma.
         if ($schema === 'cible') {
             $type = is_array($valeur) ? ($valeur['type'] ?? null) : null;
             if (! is_string($type) || ! isset(self::CIBLES[$type])) {
@@ -101,6 +119,8 @@ final class FormatExport
             $schema = self::CIBLES[$type];
         }
 
+        // Trois cas : un type simple, une liste, ou un objet.
+        // « A || B » : si typeRespecte() renvoie false, on appelle refuser() (qui ajoute l'erreur).
         match (true) {
             is_string($schema) => $this->typeRespecte($valeur, $schema)
                 || $this->refuser($chemin, "Valeur absente ou refusée (attendu : $schema)."),
@@ -109,9 +129,14 @@ final class FormatExport
         };
     }
 
-    /** @param  array<mixed>  $element */
+    /**
+     * Une liste : chaque élément doit respecter le même schéma $element.
+     *
+     * @param  array<mixed>  $element
+     */
     private function parcourirListe(mixed $valeur, array $element, string $chemin): void
     {
+        // array_is_list : vrai si les clés sont 0, 1, 2… (une liste JSON, pas un objet).
         if (! is_array($valeur) || ! array_is_list($valeur)) {
             $this->refuser($chemin, 'Ce champ doit être une liste.');
 
@@ -119,11 +144,16 @@ final class FormatExport
         }
 
         foreach ($valeur as $i => $ligne) {
+            // Le chemin devient par exemple « collections[2] » : il dira où est l'erreur.
             $this->parcourir($ligne, $element, "{$chemin}[$i]");
         }
     }
 
-    /** @param  array<mixed>  $champs */
+    /**
+     * Un objet : il doit avoir exactement les champs du schéma, ni plus, ni moins.
+     *
+     * @param  array<mixed>  $champs
+     */
     private function parcourirObjet(mixed $valeur, array $champs, string $chemin): void
     {
         if (! is_array($valeur)) {
@@ -132,8 +162,9 @@ final class FormatExport
             return;
         }
 
+        // Chaque champ attendu doit être présent, et respecter son propre schéma.
         foreach ($champs as $nom => $schema) {
-            $champ = $chemin === '' ? $nom : "$chemin.$nom";
+            $champ = $chemin === '' ? $nom : "$chemin.$nom"; // par exemple « profil.email »
             if (array_key_exists($nom, $valeur)) {
                 $this->parcourir($valeur[$nom], $schema, $champ);
             } else {
@@ -142,11 +173,16 @@ final class FormatExport
         }
 
         // Le nom du champ en trop n'est pas recopié : il vient du fichier, il peut contenir n'importe quoi.
+        // array_diff_key : les clés de $valeur qui ne sont pas dans $champs.
         if (array_diff_key($valeur, $champs) !== []) {
             $this->refuser($chemin === '' ? null : $chemin, 'Il y a ici un champ que le contrat ne prévoit pas.');
         }
     }
 
+    /**
+     * Les types simples du schéma : chaque nom donne la vérification à faire.
+     * « === » compare valeur ET type (1 === '1' est faux), contrairement à « == ».
+     */
     private function typeRespecte(mixed $valeur, string $type): bool
     {
         return match ($type) {
@@ -165,7 +201,9 @@ final class FormatExport
             'position' => is_int($valeur) && $valeur >= 1,
             'entier positif' => is_int($valeur) && $valeur >= 0,
             'vote' => $valeur === 1 || $valeur === -1,
+            // in_array(…, true) : comparaison stricte, comme ===.
             'mode' => in_array($valeur, Moteur::MODES, true),
+            // tryFrom renvoie la valeur de l'enum, ou null si le texte n'en est pas une.
             'portée' => is_string($valeur) && PorteeRecherche::tryFrom($valeur) !== null,
             default => false,
         };

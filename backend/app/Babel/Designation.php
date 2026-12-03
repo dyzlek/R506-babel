@@ -12,12 +12,22 @@ use App\Models\Bibliotheque;
  *
  * Toujours dans le même ordre : l'adresse d'abord (F5, les bornes sont les mêmes partout), la bibliothèque
  * ensuite. Les contrôleurs n'ont plus à répéter ces contrôles, et répondent donc tous la même chose.
+ *
+ * Exemple : un membre pose un marque-page sur « 0-w1-s1-v1:1 » de la bibliothèque « alban-babel ».
+ * Le contrôleur appelle $designation->page('0-w1-s1-v1:1', 'alban-babel') : si tout va bien, il reçoit la ligne
+ * de la table adresses (créée si besoin) ; sinon une ErreurApi part, et le client reçoit 422 ou 404.
  */
 final class Designation
 {
+    // F5 (notre validateur d'adresses), injecté par Laravel.
     public function __construct(private readonly Validateur $validateur) {}
 
-    /** Une page (règle 4 : jamais un livre), enregistrée une seule fois dans ADRESSE (règle 2). */
+    /**
+     * Une page (règle 4 : jamais un livre), enregistrée une seule fois dans ADRESSE (règle 2).
+     *
+     * « mixed » : le paramètre peut être de n'importe quel type (il vient tel quel de la requête JSON).
+     * « = null » : valeur par défaut, si on ne le donne pas.
+     */
     public function page(string $adresse, mixed $bibliotheque = null): Adresse
     {
         $this->exigerUnePage($adresse);
@@ -48,23 +58,28 @@ final class Designation
      */
     public function pages(array $demandees): array
     {
+        // 1er passage : on valide toutes les adresses, sans rien écrire.
         $erreurs = [];
         foreach ($demandees as $i => $demandee) {
             foreach ($this->validateur->validerPage($demandee['adresse'])->erreurs as $erreur) {
+                // On recopie l'erreur (...$erreur) en remplaçant son « champ » par la position dans la liste.
+                // « $erreurs[] = … » ajoute un élément à la fin du tableau.
                 $erreurs[] = [...$erreur, 'champ' => "pages[$i].adresse"];
             }
         }
         if ($erreurs !== []) {
-            throw new ErreurApi($erreurs);
+            throw new ErreurApi($erreurs); // la requête s'arrête ici : 422 avec toutes les erreurs
         }
 
         // Une collection vient souvent d'une ou deux bibliothèques : une requête par bibliothèque, pas par page.
+        // « ??= » : on ne cherche la bibliothèque que si elle n'est pas déjà dans le tableau (petit cache local).
         $bibliotheques = [];
         foreach ($demandees as $i => $demandee) {
             $identifiant = $demandee['bibliotheque'] ?? null;
             $bibliotheques[$identifiant ?? ''] ??= $this->bibliotheque($identifiant, "pages[$i].bibliotheque");
         }
 
+        // 2e passage : tout est bon, on enregistre chaque page. array_map applique la fonction à chaque élément.
         return array_map(
             fn (array $d) => Adresse::enregistrer($bibliotheques[$d['bibliotheque'] ?? ''], $d['adresse']),
             $demandees,
@@ -82,10 +97,13 @@ final class Designation
             return $locale;
         }
 
+        // Pas un texte, ou un texte qui ne respecte pas le format du contrat : 422 ERR_INVALID_PARAMETER.
+        // preg_match renvoie 1 si le texte correspond au motif.
         if (! is_string($identifiant) || preg_match(Contrat::IDENTIFIANT, $identifiant) !== 1) {
             throw ErreurApi::parametre($champ, 'L\'identifiant de la bibliothèque est mal écrit.');
         }
 
+        // On cherche parmi les bibliothèques connues (scope « connues » du modèle). Rien trouvé : 404.
         return Bibliotheque::query()->connues()->where('identifiant', $identifiant)->first()
             ?? throw ErreurApi::une('ERR_UNKNOWN_LIBRARY', $champ, 'Cette bibliothèque ne fait pas partie du réseau.');
     }
@@ -93,7 +111,7 @@ final class Designation
     /** Adresse refusée par F5 : toutes ses erreurs d'un coup, 422 (ou 404 si elle est seulement hors limites). */
     private function exiger(ResultatValidation $resultat): void
     {
-        if (! $resultat->valide) {
+        if (! $resultat->valide) { // « ! » = « non »
             throw ErreurApi::depuisValidation($resultat);
         }
     }

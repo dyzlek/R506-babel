@@ -26,13 +26,17 @@ use Illuminate\Support\Facades\DB;
  * ne répond pas, on ne peut rien conclure : la marque de l'adresse reste telle qu'elle était.
  *
  * Le fichier a deux parties : les décisions de l'administrateur, puis la vérification des pages.
+ *
+ * Exemple : l'admin bannit « une insulte ». Toute adresse enregistrée dont la page contient ce texte reçoit
+ * texte_banni_id = l'id du texte ; une annotation publique sur cette page n'est alors plus montrée.
  */
 final class Moderation
 {
+    // Trois outils injectés par Laravel.
     public function __construct(
-        private readonly Moteur $moteur,
-        private readonly Normaliseur $normaliseur,
-        private readonly LecteurPages $lecteur,
+        private readonly Moteur $moteur,            // pour lire nos pages et chercher un texte
+        private readonly Normaliseur $normaliseur,  // F3, pour ranger le texte banni normalisé
+        private readonly LecteurPages $lecteur,     // lit des pages chez nous ou chez un pair
     ) {}
 
     /* ---------- Les décisions de l'administrateur (back-office) ---------- */
@@ -45,6 +49,7 @@ final class Moderation
     public function declarer(string $texte, ?string $motif = null): TexteBanni
     {
         $normalise = $this->normaliseur->normaliser($texte);
+        // Un texte vide, ou plus long qu'une page, ne peut pas être cherché : on refuse avec le bon code.
         if ($normalise === '' || mb_strlen($normalise) > Moteur::LONGUEUR_PAGE) {
             throw ErreurApi::une(
                 $normalise === '' ? 'ERR_EMPTY_QUERY' : 'ERR_TEXT_TOO_LONG',
@@ -53,12 +58,13 @@ final class Moderation
             );
         }
 
+        // firstOrNew : cherche la ligne avec cette empreinte, sinon prépare un nouvel objet (pas encore en base).
         $banni = TexteBanni::query()->firstOrNew(['empreinte' => TexteBanni::empreinteDe($normalise)]);
-        if (! $banni->exists) {
+        if (! $banni->exists) { // « exists » : vrai si la ligne est déjà en base
             $banni->fill(['texte' => $normalise, 'motif' => $motif, 'origine_id' => Bibliotheque::locale()->id]);
         }
 
-        $this->appliquer($banni);
+        $this->appliquer($banni); // enregistre aussi la ligne (save dans appliquer)
 
         return $banni;
     }
@@ -71,18 +77,22 @@ final class Moderation
      */
     public function appliquer(TexteBanni $banni): void
     {
+        // forceFill : statut et decide_le ne sont pas « fillable » (un formulaire ne doit pas les changer).
         $banni->forceFill(['statut' => StatutTexteBanni::Applique, 'decide_le' => now()])->save();
 
+        // Les deux adresses que le moteur donne pour ce texte, puis leur empreinte (pour les retrouver en base).
         $empreintes = array_map(
             fn (string $mode) => Adresse::empreinteDe($this->moteur->chercher($banni->texte, $mode)),
             ['exact', 'bruit'],
         );
+        // Une seule requête UPDATE : marque ces adresses si elles sont chez nous et pas encore marquées.
         Adresse::query()
             ->where('bibliotheque_id', Bibliotheque::locale()->id)
             ->whereIn('empreinte', $empreintes)
             ->whereNull('texte_banni_id') // règle 18 : le premier texte trouvé suffit
             ->update(['texte_banni_id' => $banni->id]);
 
+        // dispatch() met la tâche dans la file d'attente : elle sera faite par « php artisan queue:work ».
         ReverifierPublications::dispatch();
     }
 
@@ -93,14 +103,17 @@ final class Moderation
      */
     public function rejeter(TexteBanni $banni): void
     {
+        // Une transaction : soit tout est fait, soit rien (voir ImportCompte).
         DB::transaction(function () use ($banni): void {
             $banni->forceFill(['statut' => StatutTexteBanni::Rejete, 'decide_le' => now()])->save();
 
+            // On garde la liste des adresses marquées par ce texte avant de retirer la marque.
             $marquees = Adresse::query()->where('texte_banni_id', $banni->id)->with('bibliotheque')->get();
             Adresse::query()->where('texte_banni_id', $banni->id)->update(['texte_banni_id' => null]);
 
+            // Chacune est revérifiée : un AUTRE texte banni appliqué peut encore s'y trouver.
             foreach ($marquees as $adresse) {
-                $adresse->texte_banni_id = null;
+                $adresse->texte_banni_id = null; // l'objet en mémoire doit refléter l'UPDATE ci-dessus
                 $this->verifier($adresse);
             }
         });
@@ -112,6 +125,7 @@ final class Moderation
      */
     public function apercu(TexteBanni $banni): int
     {
+        // Pour chaque adresse publiée : on lit ses pages, et on garde l'adresse si l'une contient le texte.
         return $this->adressesPubliees()
             ->filter(fn (Adresse $adresse) => collect($this->lecteur->lire($this->pagesDe($adresse)))
                 ->contains(fn (?string $texte) => $this->contient($texte, $banni)))
@@ -131,9 +145,10 @@ final class Moderation
 
         $illisible = in_array(null, $textes, true); // un pair n'a pas répondu : on ne peut rien conclure
         if ($illisible) {
-            return;
+            return; // on ne touche pas à la marque actuelle
         }
 
+        // On n'écrit en base que si la marque change (économise une requête UPDATE).
         $trouve = $this->premierDans($textes, $appliques);
         if ($trouve?->id !== $adresse->texte_banni_id) {
             $adresse->forceFill(['texte_banni_id' => $trouve?->id])->save();
@@ -163,9 +178,11 @@ final class Moderation
     {
         $appliques = $this->appliques();
         if ($appliques->isEmpty()) {
+            // array_fill_keys : un tableau avec les mêmes clés, toutes à true.
             return array_fill_keys(array_keys($pages), true); // le cas le plus fréquent : rien à lire
         }
 
+        // Pour chaque texte lu : montrable s'il a été lu (pas null) ET ne contient aucun texte appliqué.
         return array_map(
             fn (?string $texte): bool => $texte !== null
                 && $appliques->doesntContain(fn (TexteBanni $banni) => $this->contient($texte, $banni)),
@@ -176,6 +193,7 @@ final class Moderation
     /** La tâche de nuit (ReverifierPublications) : revérifie tout ce qui est publié. Renvoie le nombre d'adresses. */
     public function toutReverifier(): int
     {
+        // each() appelle la fonction pour chaque adresse, puis renvoie la même liste (dont on prend la taille).
         return $this->adressesPubliees()->each(fn (Adresse $adresse) => $this->verifier($adresse))->count();
     }
 
@@ -187,6 +205,8 @@ final class Moderation
      */
     public function adressesPubliees(): Collection
     {
+        // whereHas('annotations', …) : « qui a au moins une annotation qui… » (un EXISTS en SQL).
+        // Le where(fn …) met les trois conditions entre parenthèses : (A OR B OR C).
         return Adresse::query()
             ->where('bibliotheque_id', Bibliotheque::locale()->id)
             ->where(fn (Builder $q) => $q
@@ -216,8 +236,9 @@ final class Moderation
      */
     private function pagesDe(Adresse $adresse): array
     {
-        $adresse->loadMissing('bibliotheque');
-        $livre = Adresse::livreDe($adresse->ecriture());
+        $adresse->loadMissing('bibliotheque'); // charge la relation seulement si elle ne l'est pas déjà
+        $livre = Adresse::livreDe($adresse->ecriture()); // l'adresse sans « :<page> »
+        // range(1, 410) = [1, 2, …, 410] ; pour une simple page, une liste d'un seul numéro.
         $numeros = $adresse->estUnLivre() ? range(1, Moteur::PAGES) : [(int) $adresse->page];
 
         return array_map(
@@ -246,6 +267,7 @@ final class Moderation
      */
     private function premierDans(array $textes, Collection $appliques): ?TexteBanni
     {
+        // first(fn …) : le premier texte banni pour lequel la condition est vraie.
         return $appliques->first(fn (TexteBanni $banni) => collect($textes)
             ->contains(fn (?string $texte) => $this->contient($texte, $banni)));
     }
@@ -253,6 +275,7 @@ final class Moderation
     /** Une page contient-elle ce texte banni ? Une page illisible (null) ne contient rien. */
     private function contient(?string $texte, TexteBanni $banni): bool
     {
+        // str_contains : vrai si le second texte apparaît quelque part dans le premier.
         return $texte !== null && str_contains($texte, $banni->texte);
     }
 }

@@ -16,13 +16,20 @@ use App\Models\Vote;
  * M11 · règle 20 : tout ce que le membre a enregistré, dans un fichier au format commun (schéma ExportCompte
  * du contrat, que FormatExport vérifie à l'import). Le profil sans le mot de passe, même haché, et chaque
  * adresse avec sa bibliothèque : une adresse ne veut rien dire sans elle (chaque clé donne d'autres textes).
+ *
+ * Utilisé par GET /api/v1/app/moi/export : le contrôleur appelle pour($membre) et renvoie le tableau en JSON.
  */
 final class ExportCompte
 {
-    /** @return array<string, mixed> */
+    /**
+     * Construit le contenu du fichier d'export, sous forme de tableau PHP (Laravel le transforme en JSON).
+     *
+     * @return array<string, mixed>
+     */
     public function pour(User $membre): array
     {
         // Tout est chargé en une fois, relations comprises (with) : quelques requêtes, pas une par ligne.
+        // « marquePages.adresse.bibliotheque » : les marque-pages, leur adresse, et la bibliothèque de chaque adresse.
         $membre->load([
             'marquePages.adresse.bibliotheque',
             'collections.pages.bibliotheque',
@@ -34,8 +41,14 @@ final class ExportCompte
 
         // Un lien court désigne une collection par sa place dans ce fichier : notre id ne voudrait rien dire
         // dans une autre bibliothèque. [id de la collection => sa place, à partir de 0]
+        // pluck('id') = la liste des id ; flip() échange clés et valeurs : [12 => 0, 15 => 1, …].
         $places = $membre->collections->pluck('id')->flip();
 
+        // Le tableau renvoyé suit exactement le schéma ExportCompte du contrat.
+        // ->map(fn (…) => […]) transforme chaque élément d'une liste ; ->all() rend un tableau PHP simple.
+        // « ...$m->adresse->designation() » recopie ici les clés renvoyées par designation()
+        // (bibliotheque et adresse), comme si on les avait écrites à la main.
+        // « ?->toIso8601String() » : la date au format standard (2026-12-03T14:05:00+01:00), ou null si pas de date.
         return [
             'format' => FormatExport::VERSION,
             'exporte_le' => now()->toIso8601String(),
@@ -54,6 +67,7 @@ final class ExportCompte
                 'nom' => $c->nom,
                 'description' => $c->description ?? '',
                 'est_publique' => $c->est_publique,
+                // Les pages d'une collection, avec leur position (rangée dans la table pivot collection_pages).
                 'pages' => $c->pages->map(fn (Adresse $a) => [
                     'position' => $a->rangement->position,
                     ...$a->designation(),
@@ -74,16 +88,18 @@ final class ExportCompte
             ])->all(),
             'recherches' => $membre->recherches->map(fn (Recherche $r) => [
                 'texte' => $r->texte,
-                'mode' => $r->mode->value,
+                'mode' => $r->mode->value,     // ->value : la valeur texte de l'enum (par exemple « exact »)
                 'portee' => $r->portee->value,
                 'cree_le' => $r->created_at?->toIso8601String(),
             ])->all(),
             'liens_courts' => $membre->liensCourts
                 // Un lien vers la collection d'un AUTRE membre n'a pas de place dans ce fichier : le format
                 // commun ne peut pas le décrire, et cette collection n'est pas une donnée du membre.
+                // filter() garde seulement les éléments pour lesquels la fonction renvoie true.
                 ->filter(fn (LienCourt $l) => $l->adresse !== null || $places->has($l->collection_id))
                 ->map(fn (LienCourt $l) => [
                     'slug' => $l->slug,
+                    // Un lien court vise soit une adresse, soit une collection (désignée par sa place).
                     'cible' => $l->adresse !== null
                         ? ['type' => 'adresse', ...$l->adresse->designation()]
                         : ['type' => 'collection', 'collection' => $places->get($l->collection_id)],
