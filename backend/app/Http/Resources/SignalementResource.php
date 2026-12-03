@@ -19,6 +19,8 @@ class SignalementResource extends JsonResource
     {
         return [
             'id' => (string) $this->id,
+            // match (true) : prend la première branche dont la condition vaut true (un if/elseif plus court).
+            // Un signalement vise exactement une chose : l'annotation, la collection, ou sinon le lien court.
             'cible' => match (true) {
                 $this->annotation_id !== null => ['type' => 'annotation', 'id' => (string) $this->annotation_id],
                 $this->collection_id !== null => ['type' => 'collection', 'id' => (string) $this->collection_id],

@@ -22,6 +22,8 @@ use Laravel\Sanctum\PersonalAccessToken;
  * ensuite dans « Authorization: Bearer … » : pas de cookie de session sur l'API.
  *
  * Le jeton en clair n'est montré qu'ici, une seule fois : la base n'en garde que le SHA-256.
+ *
+ * Routes : POST /app/auth/inscription, POST /app/auth/connexion, POST /app/auth/deconnexion.
  */
 class AuthController extends Controller
 {
@@ -29,6 +31,7 @@ class AuthController extends Controller
     public function inscription(InscriptionRequest $request, RefuserDoublons $refuserDoublons): SessionResource
     {
         $profil = $request->safe()->only(['pseudo', 'email']);
+        // RefuserDoublons est une classe « invocable » : on l'appelle comme une fonction. 409 si pseudo ou email pris.
         $refuserDoublons($profil);
 
         try {
@@ -39,7 +42,7 @@ class AuthController extends Controller
             // l'index unique de la base qui tranche. On revérifie pour répondre 409 et pas 500.
             $refuserDoublons($profil);
 
-            throw $e;
+            throw $e; // cas très improbable : on relance l'erreur d'origine (500, dans le journal)
         }
 
         return $this->ouvrirLaSession($membre);
@@ -51,6 +54,7 @@ class AuthController extends Controller
      */
     public function connexion(ConnexionRequest $request, VerifierIdentifiants $verifier): SessionResource
     {
+        // VerifierIdentifiants renvoie le membre si l'email et le mot de passe sont justes, sinon null.
         $membre = $verifier($request->validated('email'), $request->validated('mot_de_passe'));
 
         if ($membre === null) {
@@ -64,10 +68,11 @@ class AuthController extends Controller
     #[Middleware('auth:sanctum')]
     public function deconnexion(Request $request): Response
     {
+        // currentAccessToken() : le jeton envoyé avec CETTE requête.
         $jeton = $request->user()?->currentAccessToken();
 
         if ($jeton instanceof PersonalAccessToken) {
-            $jeton->delete();
+            $jeton->delete(); // supprimé de la table personal_access_tokens : il ne vaut plus rien
         }
 
         return response()->noContent();
@@ -85,6 +90,7 @@ class AuthController extends Controller
         // Le même événement que la connexion par formulaire : NoterDerniereConnexion note la date (A1).
         event(new Login('sanctum', $membre, remember: false));
 
+        // createToken crée le jeton en base (haché) ; plainTextToken est sa version en clair, montrée une seule fois.
         return new SessionResource($membre, $membre->createToken('application web')->plainTextToken);
     }
 }

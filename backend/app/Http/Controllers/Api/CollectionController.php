@@ -30,6 +30,9 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
  *
  * Textes bannis (#35) : une page qui arrive dans une collection publique, ou une collection qui devient
  * publique, est vérifiée (App\Babel\Moderation).
+ *
+ * C'est le contrôleur « complet » à montrer à l'oral : les cinq actions classiques (index, store, show, update,
+ * destroy) plus trois actions sur les pages d'une collection.
  */
 #[Middleware('auth:sanctum')]
 class CollectionController extends Controller
@@ -49,9 +52,11 @@ class CollectionController extends Controller
     /** M4 : créer une collection, vide et privée par défaut (M5). 201. */
     public function store(CreerCollectionRequest $request, #[CurrentUser] User $membre): CollectionResource
     {
+        // validated() : seulement les champs validés par CreerCollectionRequest (nom, description, est_publique).
         return $this->avecSesPages($membre->collections()->create($request->validated()));
     }
 
+    /** Voir une de mes collections. « Collection $collection » : trouvée par l'id de l'URL (sinon 404). */
     #[Authorize('view', 'collection')]
     public function show(Collection $collection): CollectionResource
     {
@@ -92,11 +97,13 @@ class CollectionController extends Controller
 
         // La position est contrôlée dans la transaction de ranger() : le nombre de pages ne change pas entre
         // le contrôle et l'écriture.
+        // ranger() nous donne la liste actuelle des pages ($pages) et enregistre la liste qu'on lui renvoie.
         $collection->ranger(function (array $pages) use ($page, $position): array {
             $derniere = count($pages) + 1;
             if ($position !== null && $position > $derniere) {
                 throw ErreurApi::parametre('position', "La position doit être comprise entre 1 et $derniere.");
             }
+            // array_splice(liste, place, 0, [élément]) insère l'élément à cette place (les positions commencent à 1, les places à 0).
             array_splice($pages, ($position ?? $derniere) - 1, 0, [['adresse_id' => $page->id, 'a_convertir' => false]]);
 
             return $pages;
@@ -118,12 +125,13 @@ class CollectionController extends Controller
     {
         /** @var list<array{adresse: string, bibliotheque?: string|null}> $demandees */
         $demandees = $request->validated('pages');
-        $nouvelles = $designation->pages($demandees);
+        $nouvelles = $designation->pages($demandees); // vérifie tout, puis enregistre les adresses
 
         $collection->ranger(function (array $pages) use ($nouvelles): array {
             // Une page qui restait à convertir après un import (M12) le reste, même déplacée.
             $aConvertir = array_column(array_filter($pages, fn (array $p) => $p['a_convertir']), 'adresse_id');
 
+            // La nouvelle liste, dans l'ordre envoyé.
             return array_map(
                 fn ($page) => ['adresse_id' => $page->id, 'a_convertir' => in_array($page->id, $aConvertir, true)],
                 $nouvelles,
@@ -139,10 +147,11 @@ class CollectionController extends Controller
     public function retirerPage(Collection $collection, string $position): CollectionResource
     {
         $collection->ranger(function (array $pages) use ($position): array {
+            // ctype_digit : vrai si le texte ne contient que des chiffres. isset : la place existe-t-elle ?
             if (! ctype_digit($position) || ! isset($pages[(int) $position - 1])) {
                 throw ErreurApi::introuvable('position');
             }
-            array_splice($pages, (int) $position - 1, 1);
+            array_splice($pages, (int) $position - 1, 1); // retire 1 élément à cette place
 
             return $pages;
         });
@@ -165,6 +174,7 @@ class CollectionController extends Controller
         if (! $collection->est_publique) {
             return;
         }
+        // unique('id') : une même page présente deux fois n'est vérifiée qu'une fois.
         foreach ($collection->pages()->with('bibliotheque')->get()->unique('id') as $page) {
             $moderation->verifier($page);
         }

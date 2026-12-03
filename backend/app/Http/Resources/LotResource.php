@@ -21,6 +21,8 @@ class LotResource extends JsonResource
      * @param  LengthAwarePaginator<int, covariant Model>  $lot
      * @param  class-string<JsonResource>  $element  la Resource de chaque élément
      */
+    // « private readonly string $element » dans le constructeur : déclare la propriété et la remplit d'un coup
+    // (promotion de propriété) ; readonly = on ne peut plus la changer ensuite.
     public function __construct(LengthAwarePaginator $lot, private readonly string $element)
     {
         parent::__construct($lot);
@@ -33,6 +35,8 @@ class LotResource extends JsonResource
             'lot' => $this->resource->currentPage(),
             'taille' => $this->resource->perPage(),
             'total' => $this->resource->total(),
+            // $this->element contient un nom de classe (ex. VoteResource::class) ; ::collection applique cette
+            // Resource à chaque élément du lot.
             'elements' => $this->element::collection($this->resource->getCollection()),
         ];
     }

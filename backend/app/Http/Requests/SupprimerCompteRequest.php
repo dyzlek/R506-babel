@@ -20,12 +20,17 @@ class SupprimerCompteRequest extends FormRequest
         return true;
     }
 
-    /** @return array<string, list<mixed>> */
+    /**
+     * Les règles dépendent du membre : avec ou sans mot de passe.
+     *
+     * @return array<string, list<mixed>>
+     */
     public function rules(): array
     {
         /** @var User $membre */
         $membre = $this->user();
 
+        // Rule::in([$membre->pseudo]) : la valeur envoyée doit être exactement son pseudo.
         return $membre->password !== null
             ? ['mot_de_passe' => ['required', 'string']]
             : ['pseudo' => ['required', 'string', Rule::in([$membre->pseudo])]];

@@ -19,6 +19,7 @@ class RechercheResource extends JsonResource
     {
         return [
             'bibliotheque' => $this->resource->bibliotheque,
+            // Le texte après F3 (minuscules, sans accents…) : c'est lui qui a été cherché, pas celui tapé.
             'texte_normalise' => $this->resource->texte,
             'mode' => $this->resource->mode,
             'adresse' => $this->resource->adresse,

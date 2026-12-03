@@ -10,6 +10,7 @@ use App\Models\Bibliotheque;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\JsonResponse;
 
+/** POST /api/v1/lectures : lire plusieurs pages en un seul appel (porte réseau). */
 class LecturesController extends Controller
 {
     /**
@@ -18,12 +19,15 @@ class LecturesController extends Controller
      * épuiseraient leur quota page par page. L'appel compte pour une seule requête dans la limite de débit.
      *
      * Toujours 200 : une adresse refusée reçoit ses erreurs (F5) à sa place, dans l'ordre de la demande.
+     *
+     * LirePagesRequest a déjà vérifié la forme du corps (une liste de 1 à 50 textes) avant d'arriver ici.
      */
     public function __invoke(LirePagesRequest $request, Validateur $validateur, Moteur $moteur): JsonResponse
     {
         $elements = [];
         foreach ($request->adresses() as $adresse) {
             $resultat = $validateur->validerPage($adresse);
+            // Pour chaque adresse : son texte si elle est valide, sinon ses erreurs.
             $elements[] = [
                 'adresse' => $adresse,
                 'texte' => $resultat->valide ? $moteur->lire($adresse) : null,
@@ -31,6 +35,7 @@ class LecturesController extends Controller
             ];
         }
 
+        // Une seule lecture comptée pour l'appel entier (A11).
         ActiviteJour::compter('pages_lues');
 
         return response()->json(['bibliotheque' => Bibliotheque::locale()->identifiant, 'elements' => $elements]);

@@ -16,6 +16,7 @@ class EtatVoteResource extends JsonResource
     /** @return array<string, mixed> */
     public function toArray(Request $request): array
     {
+        // Pas un modèle ici : ContextePage regroupe ce qu'on sait d'une page pour ce membre (son vote, le score).
         return [
             'bibliotheque' => $this->resource->bibliotheque->identifiant,
             'adresse' => $this->resource->adresse,

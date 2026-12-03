@@ -22,10 +22,12 @@ class ImporterCompteRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         // Avant de décoder le JSON : décodé, un gros fichier prend bien plus de place en mémoire.
+        // getContent() : le corps brut de la requête ; strlen : sa taille en octets.
         if (strlen($this->getContent()) > Contrat::IMPORT_MAX_OCTETS) {
             throw ErreurApi::une('ERR_INVALID_IMPORT', null, 'Le fichier dépasse 10 Mo.');
         }
 
+        // Vérifie tout le fichier ; lance une ErreurApi 422 avec la liste des problèmes s'il y en a.
         app(FormatExport::class)->verifier($this->fichier());
     }
 

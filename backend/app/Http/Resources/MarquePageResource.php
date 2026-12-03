@@ -20,6 +20,7 @@ class MarquePageResource extends JsonResource
             'id' => (string) $this->id,
             ...$this->adresse->designation(),
             'titre' => $this->titre,
+            // Vrai pour un marque-page importé qui désigne encore l'ancienne bibliothèque (M12).
             'a_convertir' => $this->a_convertir,
             'cree_le' => $this->created_at?->toIso8601String(),
         ];

@@ -17,6 +17,10 @@ use Illuminate\Routing\Attributes\Controllers\Middleware;
  *
  * On part toujours de SES recherches : celle d'un autre donne 404, comme si elle n'existait pas (pas besoin
  * de Policy).
+ *
+ * #[Middleware('auth:sanctum')] : toutes les actions exigent un jeton valide (sinon 401).
+ * #[CurrentUser] User $membre : Laravel remplit ce paramètre avec le membre du jeton. L'identité vient
+ * toujours du jeton, jamais d'un identifiant envoyé par le client.
  */
 #[Middleware('auth:sanctum')]
 class HistoriqueRechercheController extends Controller
@@ -24,6 +28,7 @@ class HistoriqueRechercheController extends Controller
     /** La plus récente d'abord. */
     public function index(ListeRequest $request, #[CurrentUser] User $membre): LotResource
     {
+        // $membre->recherches() : la relation « ses recherches » (WHERE user_id = <son id>).
         $recherches = $membre->recherches()
             ->latest()
             ->latest('id')
@@ -37,12 +42,14 @@ class HistoriqueRechercheController extends Controller
     {
         $membre->recherches()->delete();
 
+        // noContent() : une réponse 204, sans corps.
         return response()->noContent();
     }
 
     /** Effacer une seule recherche. 204. */
     public function destroy(string $id, #[CurrentUser] User $membre): Response
     {
+        // Cherchée parmi SES recherches seulement : celle d'un autre n'est pas trouvée, donc 404.
         $membre->recherches()->findOrFail($id)->delete();
 
         return response()->noContent();

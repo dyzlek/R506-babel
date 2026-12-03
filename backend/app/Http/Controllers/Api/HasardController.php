@@ -9,6 +9,7 @@ use App\Http\Resources\PageDesigneeResource;
 use App\Models\Bibliotheque;
 use Illuminate\Http\JsonResponse;
 
+/** GET /api/v1/app/hasard : l'adresse d'une page tirée au hasard. */
 class HasardController extends Controller
 {
     /**
@@ -17,9 +18,11 @@ class HasardController extends Controller
      */
     public function __invoke(Hasard $hasard): JsonResponse
     {
+        // Notre identifiant + une adresse tirée par F7 (app/Babel/Hasard.php).
         $page = new PageDesignee(Bibliotheque::locale()->identifiant, $hasard->auHasard());
 
         // Chaque appel doit tirer une nouvelle page : no-store, posé par le middleware PasDeCache (routes/api.php).
+        // ->response() transforme la Resource en réponse HTTP (JsonResponse), à laquelle on pourrait ajouter des en-têtes.
         return (new PageDesigneeResource($page))->response();
     }
 }

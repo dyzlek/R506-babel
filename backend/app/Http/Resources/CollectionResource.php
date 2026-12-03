@@ -32,6 +32,7 @@ class CollectionResource extends JsonResource
             'nombre_pages' => $this->relationLoaded('pages') ? $this->pages->count() : (int) $this->pages_count,
             'cree_le' => $this->created_at?->toIso8601String(),
             'maj_le' => $this->updated_at?->toIso8601String(),
+            // whenLoaded : seulement si les pages sont déjà chargées (pas de requête cachée). Voir CollectionPubliqueResource.
             'pages' => $this->whenLoaded('pages', fn () => $this->pages->map(fn (Adresse $page) => [
                 'position' => $page->rangement->position,
                 ...$page->designation(),

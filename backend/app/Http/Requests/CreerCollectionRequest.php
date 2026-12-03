@@ -19,6 +19,7 @@ class CreerCollectionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // max:100 : 100 caractères au plus (la limite vient de Contrat, pas d'un nombre recopié).
             'nom' => ['required', 'string', 'max:'.Contrat::NOM_COLLECTION_MAX],
             'description' => ['nullable', new Texte(Contrat::DESCRIPTION_COLLECTION_MAX)],
             // boolean:strict : true ou false, pas 1, "1" ou "0".

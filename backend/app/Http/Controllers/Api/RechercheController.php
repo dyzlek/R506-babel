@@ -13,12 +13,15 @@ use App\Models\User;
 /**
  * Chercher un texte dans cette bibliothèque (V4, V5, V6, B2). Les deux portes cherchent de la même façon
  * (App\Babel\RechercheLocale) : seul change ce qu'elles gardent.
+ *
+ * Deux actions, deux routes : reseau() pour POST /api/v1/recherches et application() pour POST /api/v1/app/recherches.
  */
 class RechercheController extends Controller
 {
     /** POST /recherches, porte réseau : appelée par les pairs pendant une recherche réseau. Rien n'est enregistré. */
     public function reseau(ChercherTexteRequest $request, RechercheLocale $recherche): RechercheResource
     {
+        // ChercherTexteRequest a déjà validé le texte et le mode ; texte() et mode() les renvoient.
         return new RechercheResource($recherche->chercher($request->texte(), $request->mode()));
     }
 
@@ -31,14 +34,16 @@ class RechercheController extends Controller
         $resultat = $recherche->chercher($request->texte(), $request->mode());
 
         // La route est publique : user('sanctum') regarde s'il y a quand même un membre.
+        // (Il renvoie le membre si un jeton valide est envoyé, sinon null, sans jamais refuser la requête.)
         /** @var User|null $membre */
         $membre = $request->user('sanctum');
+        // « ?-> » : on n'enregistre dans l'historique que s'il y a un membre.
         $membre?->recherches()->create([
             'texte' => $resultat->texte,
             'mode' => $resultat->mode,
             'portee' => PorteeRecherche::Locale,
         ]);
-        ActiviteJour::compter('recherches');
+        ActiviteJour::compter('recherches'); // le compteur du jour, pour les statistiques
 
         return new RechercheResource($resultat);
     }

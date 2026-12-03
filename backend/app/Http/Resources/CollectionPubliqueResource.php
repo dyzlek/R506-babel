@@ -30,7 +30,11 @@ class CollectionPubliqueResource extends JsonResource
                 ? $this->pagesMontrees->count()
                 : (int) $this->pages_montrees_count,
             'maj_le' => $this->updated_at?->toIso8601String(),
+            // whenLoaded : le champ n'apparaît que si les pages ont été chargées avant (with / load). Sinon il est
+            // absent du JSON, et surtout aucune requête SQL cachée n'est lancée (pas de N+1).
+            // map : transforme chaque page en tableau ; fn () => … est une fonction courte (fonction fléchée).
             'pages' => $this->whenLoaded('pagesMontrees', fn () => $this->pagesMontrees->map(fn (Adresse $page) => [
+                // rangement : la ligne de la table pivot collection_pages (la position de la page dans la collection).
                 'position' => $page->rangement->position,
                 ...$page->designation(),
             ])),

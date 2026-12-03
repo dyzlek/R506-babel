@@ -18,6 +18,7 @@ class PagePopulaireResource extends JsonResource
     {
         return [
             ...$this->designation(),
+            // Votes + marque-pages (Adresse::score), à partir de sommes déjà chargées par la requête du contrôleur.
             'score' => $this->score(),
         ];
     }

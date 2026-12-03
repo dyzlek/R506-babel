@@ -23,6 +23,7 @@ class IdentiteResource extends JsonResource
             'identifiant' => $this->resource->identifiant,
             'nom' => $this->resource->nom,
             'description' => $this->resource->description,
+            // Jamais la clé elle-même : seulement son empreinte (F8), qui ne permet pas de la retrouver.
             'empreinte_cle' => $this->resource->empreinte,
             'algorithme' => Moteur::ALGORITHME,
             'contrat' => Contrat::VERSION,

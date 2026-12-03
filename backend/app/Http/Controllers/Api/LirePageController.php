@@ -13,6 +13,7 @@ use App\Reseau\ClientPair;
 use Babel\Moteur\Moteur;
 use Illuminate\Http\Request;
 
+/** GET /api/v1/app/pages/{adresse}?bibliotheque=… : lire une page pour l'application web (porte application). */
 class LirePageController extends Controller
 {
     /**
@@ -24,9 +25,11 @@ class LirePageController extends Controller
     {
         // Dans cet ordre : l'adresse est contrôlée avant tout appel réseau, les bornes sont les mêmes partout.
         $designation->exigerUnePage($adresse);
+        // query('bibliotheque') : le paramètre ?bibliotheque=… de l'URL (null s'il est absent = la nôtre).
         $bibliotheque = $designation->bibliotheque($request->query('bibliotheque'));
 
         if ($bibliotheque->est_locale) {
+            // Notre page : le moteur la calcule.
             $texte = $moteur->lire($adresse);
             ActiviteJour::compter('pages_lues');
         } else {
@@ -39,9 +42,11 @@ class LirePageController extends Controller
             $texte = (string) $page['texte'];
         }
 
+        // Le lecteur : un membre connecté, ou null pour un visiteur.
         /** @var User|null $lecteur */
         $lecteur = $request->user('sanctum');
 
+        // ContextePage rassemble ce que nos membres ont laissé sur cette page ; la Resource assemble le JSON.
         return new PageLueResource(new ContextePage($bibliotheque, $adresse, $lecteur), $texte);
     }
 }

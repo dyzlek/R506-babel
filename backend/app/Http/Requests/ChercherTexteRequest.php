@@ -23,6 +23,7 @@ class ChercherTexteRequest extends FormRequest
     /** Absent, d'un autre type ou mal écrit (« Exact ») : même code. Le moteur fait aussi attention à la casse. */
     protected function prepareForValidation(): void
     {
+        // Moteur::MODES = ['exact', 'bruit', 'page'] ; true : comparaison stricte.
         if (! in_array($this->input('mode'), Moteur::MODES, true)) {
             throw ErreurApi::une('ERR_UNKNOWN_MODE', 'mode', 'Le mode doit être exact, bruit ou page.');
         }
@@ -38,11 +39,13 @@ class ChercherTexteRequest extends FormRequest
         ];
     }
 
+    /** Le texte à chercher ('' s'il est absent). */
     public function texte(): string
     {
         return $this->validated('texte') ?? '';
     }
 
+    /** Le mode, déjà contrôlé dans prepareForValidation(). */
     public function mode(): string
     {
         return (string) $this->input('mode');

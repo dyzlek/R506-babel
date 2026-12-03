@@ -10,7 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /** M4 renommer, M5 rendre publique ou privée : seuls les champs envoyés changent. */
 class ModifierCollectionRequest extends FormRequest
 {
-    use ModifieAuMoinsUnChamp;
+    use ModifieAuMoinsUnChamp; // refuse un PATCH vide (aucun champ envoyé)
 
     /** Le droit (c'est bien la sienne) est vérifié par CollectionPolicy. */
     public function authorize(): bool
