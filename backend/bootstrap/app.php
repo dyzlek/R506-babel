@@ -7,7 +7,14 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 
+/*
+| Le point de départ de l'application : Laravel lit ce fichier à chaque requête (public/index.php) et à chaque
+| commande (artisan). Depuis Laravel 11, c'est ici que se règlent les routes, les middlewares et les erreurs
+| (il n'y a plus de app/Http/Kernel.php).
+*/
+
 // Une requête de l'API (porte réseau et porte application), par opposition au back-office et aux pages.
+// Une fonction rangée dans une variable, réutilisée plus bas grâce à « use ($surLApi) ».
 $surLApi = fn (Request $request): bool => $request->is('api/*');
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -37,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Pas de statefulApi() : le contrat impose le jeton Bearer, jamais le cookie de session.
     })
+    // Ce qu'on fait d'une exception qui n'a été attrapée nulle part : la réponse au client, et le journal.
     ->withExceptions(function (Exceptions $exceptions) use ($surLApi): void {
         // Sur l'API, toute erreur répond en JSON (jamais une page HTML)…
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => $surLApi($request) || $request->expectsJson());

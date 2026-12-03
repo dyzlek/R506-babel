@@ -10,6 +10,18 @@ use App\Models\MarquePage;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
+/*
+ * Comment lire un fichier de tests (les autres suivent le même modèle) :
+ * - beforeEach : lancé avant chaque test ; $this->membre y est rangé pour tous les tests du fichier ;
+ * - describe('…') : regroupe des tests sous un titre ;
+ * - test('ce qu'on vérifie', fn) : un test. Ses trois temps : préparer (factories), agir (une requête),
+ *   vérifier (assert… sur la réponse, expect(…) sur la base) ;
+ * - actingAs($membre, 'sanctum') : la requête part comme si ce membre avait envoyé son jeton ;
+ * - postJson(url, corps) : envoie une requête HTTP simulée, sans serveur ni réseau ;
+ * - assertCreated() = statut 201, assertConflict() = 409 ; assertJsonPath('titre', …) lit un champ du JSON ;
+ * - ->with([...]) : relance le même test avec chaque jeu de données (« absent », « null »…).
+ */
+
 const MARQUE_PAGES = '/api/v1/app/moi/marque-pages';
 
 beforeEach(function () {

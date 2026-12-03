@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Http;
  */
 abstract class TestCase extends BaseTestCase
 {
+    // setUp() : lancée avant chaque test. parent::setUp() démarre d'abord l'application Laravel.
     protected function setUp(): void
     {
         parent::setUp();

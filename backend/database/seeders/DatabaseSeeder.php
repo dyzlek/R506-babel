@@ -33,6 +33,7 @@ use Illuminate\Database\Seeder;
  */
 class DatabaseSeeder extends Seeder
 {
+    // run() : lancée par « php artisan db:seed » (ou migrate:fresh --seed). Le moteur et Hasard sont injectés.
     public function run(Moteur $moteur, Hasard $hasard): void
     {
         // Règle 5 : notre bibliothèque est une ligne comme les autres. Son identité vient de la
@@ -62,7 +63,7 @@ class DatabaseSeeder extends Seeder
 
         $admin = User::factory()->admin()->create(['pseudo' => 'admin', 'email' => 'admin@example.com']);
         $testeur = User::factory()->create(['pseudo' => 'testeur', 'email' => 'test@example.com']);
-        $membres = User::factory()->count(5)->create();
+        $membres = User::factory()->count(5)->create(); // count(5) : cinq comptes d'un coup
 
         // Des adresses d'ici, enregistrées comme le fera l'application : validées, puis découpées.
         $premiere = Adresse::enregistrer($ici, '0-w1-s1-v1:1');

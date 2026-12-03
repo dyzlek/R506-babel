@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Schedule;
 | En production : une tâche cron qui lance « php artisan schedule:run » chaque minute.
 */
 
+// Schedule::command lance une commande Artisan, Schedule::job range une tâche dans la file. everyFiveMinutes,
+// daily… : la fréquence. withoutOverlapping : ne relance pas si la précédente tourne encore.
+
 // Le réseau. L'annonce donne la liste des pairs, le contrôle dit lesquels répondent (A9).
 Schedule::command('reseau:annoncer')->everyFiveMinutes()->withoutOverlapping();
 Schedule::command('reseau:controler')->everyFiveMinutes()->withoutOverlapping();

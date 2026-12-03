@@ -25,6 +25,7 @@ class AdresseFactory extends Factory
         $livre = "{$hexagone}-w{$mur}-s{$etagere}-v{$volume}";
 
         return [
+            // Une factory comme valeur : Laravel crée aussi la bibliothèque et met son id ici.
             'bibliotheque_id' => Bibliotheque::factory(),
             'hexagone' => $hexagone,
             'mur' => $mur,

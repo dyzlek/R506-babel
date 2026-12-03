@@ -10,6 +10,8 @@
 | La clé du moteur n'est pas ici : elle reste dans BABEL_KEY, et seule son empreinte est publiée.
 */
 
+// Un fichier de config rend un tableau. Ailleurs, on lit une valeur par config('bibliotheque.nom') :
+// le nom du fichier, un point, puis la clé. env('X', défaut) lit la variable X du .env.
 return [
     // Identifiant stable, donné par l'annuaire (2 à 32 caractères). Chaque étudiant a le sien : cette valeur
     // de départ est à remplacer dans le .env AVANT de créer la base.

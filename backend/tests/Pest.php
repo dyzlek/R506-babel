@@ -4,14 +4,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /*
-|--------------------------------------------------------------------------
-| Test Case
-|--------------------------------------------------------------------------
+| Pest : l'outil de test. Un test s'écrit test('ce qu'on vérifie', function () { … }) ; « php artisan test »
+| les lance tous. Ce fichier est lu avant les tests.
 |
-| The closure you provide to your test functions is always bound to a specific PHPUnit test
-| case class. By default, that class is "PHPUnit\Framework\TestCase". Of course, you may
-| need to change it using the "pest()" function to bind different classes or traits.
-|
+| Les tests du dossier Feature héritent de Tests\TestCase (requêtes HTTP simulées, garde-fous) et de
+| RefreshDatabase : chaque test part d'une base vide (une base SQLite en mémoire, voir phpunit.xml), et ce
+| qu'il écrit est effacé ensuite. Les tests Unit, eux, n'ont pas besoin de Laravel ni de base.
 */
 
 pest()->extend(TestCase::class)
@@ -19,14 +17,8 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 
 /*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
+| expect($valeur)->toBe(…) vérifie une valeur. On peut y ajouter ses propres vérifications : celle-ci, laissée
+| par le modèle de projet de Laravel, n'est pas utilisée.
 */
 
 expect()->extend('toBeOne', function () {
@@ -34,14 +26,8 @@ expect()->extend('toBeOne', function () {
 });
 
 /*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
+| Une fonction d'aide commune à tous les tests se déclarerait ici. Celle-ci, laissée par le modèle de
+| projet, est vide et n'est pas utilisée.
 */
 
 function something()
