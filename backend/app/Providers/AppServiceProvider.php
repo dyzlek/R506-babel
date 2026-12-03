@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Babel\Contrat;
 use App\Models\Reglage;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 
 /**
  * Les réglages de l'application, lus au démarrage de chaque requête.
@@ -39,6 +42,14 @@ class AppServiceProvider extends ServiceProvider
 
         // Le contrat renvoie l'objet directement ; par défaut, Laravel le mettrait dans { "data": … }.
         JsonResource::withoutWrapping();
+
+        // A2, à chaque requête : le jeton d'un compte suspendu ne vaut plus rien, comme un jeton inconnu (401).
+        // suspendre() efface déjà ses jetons ; ce contrôle couvre aussi une suspension posée autrement
+        // (tinker, base modifiée à la main). Pas de 403 ici : le contrat ne le prévoit qu'à la connexion.
+        Sanctum::authenticateAccessTokensUsing(
+            fn (PersonalAccessToken $jeton, bool $valide): bool => $valide
+                && ! ($jeton->tokenable instanceof User && $jeton->tokenable->estSuspendu()),
+        );
 
         $this->limitesDeDebit();
     }
