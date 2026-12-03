@@ -104,4 +104,5 @@ Le point d'entrée : `routes/api.php` (les 55 routes), `routes/web.php` (accueil
 - `tests/Feature/ContratTest.php` : les 55 routes du contrat, et aucune en dehors.
 - `tests/Feature/Api/CollectionsTest.php`, `ReseauTest.php` : un test d'API type, et les pairs simulés avec `Http::fake()`.
 - `tests/Unit/` : F3, F5 et F7 testés seuls.
+- `tests/ArchitectureTest.php` : les règles du projet vérifiées sur tout le code (Pest `arch`) : pas de fonction de débogage, le preset sécurité de PHP, `env()` jamais dans `app/`, seul `App\Reseau` appelle les pairs, le métier et les modèles sans HTTP, contrôleurs, FormRequest, Resources et modèles bien rangés.
 - `.github/workflows/tests.yml` (à la racine du dépôt) : Pint, PHPStan (niveau 7) et Pest à chaque pull request.

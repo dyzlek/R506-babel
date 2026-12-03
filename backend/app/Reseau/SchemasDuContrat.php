@@ -42,7 +42,7 @@ final class SchemasDuContrat
 
         $fichier = (string) config('bibliotheque.fichier_contrat');
         $composants = Cache::rememberForever(
-            'contrat:composants:'.md5($fichier.'|'.filemtime($fichier)),
+            'contrat:composants:'.hash('xxh128', $fichier.'|'.filemtime($fichier)), // une clé de cache, pas une empreinte de sécurité
             fn (): string => (string) json_encode(Yaml::parseFile($fichier, Yaml::PARSE_OBJECT_FOR_MAP)->components),
         );
 
