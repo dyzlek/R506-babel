@@ -3,9 +3,9 @@
 namespace App\Reseau;
 
 use App\Models\Bibliotheque;
-use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Pool;     // un groupe de requêtes HTTP envoyées en même temps
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Arr;
+use Illuminate\Support\Arr;          // petites fonctions utiles sur les tableaux (Arr::only…)
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -18,25 +18,36 @@ use Illuminate\Support\Facades\Http;
  *
  * Les appels partent en parallèle (Http::pool) : le contrôle dure 2 secondes au plus, quel que soit le nombre de
  * pairs, au lieu de 2 secondes par pair.
+ *
+ * Pourquoi pas une tâche par pair dans la file d'attente ? Le contrôle serait alors arrêté avec le worker
+ * (queue:work) ; ici, il ne dépend que du planificateur.
  */
 final class ControlePairs
 {
     public function __construct(private readonly SchemasDuContrat $schemas) {}
 
-    /** @return array{en_ligne: int, en_echec: int} */
+    /**
+     * Appelle tous les pairs et met à jour leur état. Renvoie combien ont répondu et combien ont échoué.
+     *
+     * @return array{en_ligne: int, en_echec: int}
+     */
     public function controler(): array
     {
+        // keyBy('identifiant') : la liste devient [identifiant => pair], pratique pour retrouver chaque réponse.
         $pairs = Bibliotheque::query()->pairs()->get()->keyBy('identifiant');
         if ($pairs->isEmpty()) {
             return ['en_ligne' => 0, 'en_echec' => 0];
         }
 
+        // Http::pool : on décrit toutes les requêtes, Laravel les envoie en même temps et attend la dernière.
+        // $pool->as($identifiant) donne un nom à chaque requête, pour retrouver sa réponse dans $reponses.
         $reponses = Http::pool(fn (Pool $pool) => $pairs
             ->map(fn (Bibliotheque $pair, string $identifiant) => ClientPair::requete($pool->as($identifiant), $pair)->get('/identite'))
             ->all());
 
         $bilan = ['en_ligne' => 0, 'en_echec' => 0];
         foreach ($pairs as $identifiant => $pair) {
+            // Une réponse, ou une exception (ConnectionException) si le pair n'a pas répondu.
             $reponse = $reponses[$identifiant] ?? null;
 
             if ($reponse instanceof Response && $reponse->status() === 429) {
@@ -56,6 +67,7 @@ final class ControlePairs
             if ($pair->empreinte_cle !== null && $pair->empreinte_cle !== $reponse->json('empreinte_cle')) {
                 $pair->cle_changee_le = now(); // A9 : ses adresses enregistrées ne désignent plus les mêmes textes
             }
+            // Arr::only garde seulement ces quatre clés de la réponse : on ne recopie rien d'autre du pair.
             $pair->fill(Arr::only((array) $reponse->json(), ['nom', 'description', 'empreinte_cle', 'application_web']));
             ClientPair::noterSucces($pair); // enregistre aussi les champs ci-dessus
             $bilan['en_ligne']++;

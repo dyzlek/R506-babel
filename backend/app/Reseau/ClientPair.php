@@ -6,9 +6,9 @@ use App\Babel\Contrat;
 use App\Enums\EtatBibliotheque;
 use App\Exceptions\ErreurApi;
 use App\Models\Bibliotheque;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Http\Client\Response;
+use Illuminate\Http\Client\ConnectionException; // le pair ne répond pas (éteint, trop lent)
+use Illuminate\Http\Client\PendingRequest;      // une requête HTTP en préparation (pas encore envoyée)
+use Illuminate\Http\Client\Response;            // la réponse reçue d'un serveur
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -24,6 +24,9 @@ use Illuminate\Support\Facades\Http;
  *
  * Sécurité : l'URL d'un pair vient de l'annuaire (qui refuse les adresses privées), jamais d'une requête. Un
  * client ne peut donc pas nous faire appeler l'adresse de son choix (SSRF).
+ *
+ * Exemple : $client->lire($pair, '/identite', 'Identite') fait GET <url du pair>/api/v1/identite et renvoie la
+ * réponse décodée, ou lance une ErreurApi si le pair est injoignable, occupé ou hors contrat.
  */
 final class ClientPair
 {
@@ -42,6 +45,8 @@ final class ClientPair
      */
     public function lire(Bibliotheque $pair, string $chemin, string $schema, array $parametres = [], ?string $jetonReseau = null): array
     {
+        // On passe à appeler() une petite fonction qui dit COMMENT envoyer la requête (ici : un GET,
+        // avec le jeton réseau en en-tête seulement s'il y en a un).
         return $this->appeler($pair, $schema, fn (PendingRequest $http) => ($jetonReseau !== null ? $http->withToken($jetonReseau) : $http)
             ->get($chemin, $parametres));
     }
@@ -62,10 +67,11 @@ final class ClientPair
     /** La requête vers un pair, réglée comme le veut le contrat. Sert aussi au contrôle des pairs (Http::pool). */
     public static function requete(PendingRequest $http, Bibliotheque $pair): PendingRequest
     {
+        // Chaque méthode règle un détail et renvoie la requête : on peut donc les enchaîner.
         return $http
-            ->baseUrl(rtrim($pair->url_actuelle, '/').'/api/v1')
-            ->timeout(Contrat::DELAI_PAIR_MS / 1000)
-            ->connectTimeout(Contrat::DELAI_PAIR_MS / 1000)
+            ->baseUrl(rtrim($pair->url_actuelle, '/').'/api/v1')  // les chemins seront ajoutés derrière
+            ->timeout(Contrat::DELAI_PAIR_MS / 1000)               // 2 secondes au plus pour la réponse
+            ->connectTimeout(Contrat::DELAI_PAIR_MS / 1000)        // et 2 secondes au plus pour se connecter
             ->acceptJson()
             // ngrok gratuit montre une page d'avertissement aux navigateurs ; cet en-tête la saute (comme le testeur).
             ->withHeaders(['ngrok-skip-browser-warning' => '1'])
@@ -89,20 +95,27 @@ final class ClientPair
         $echecs = $pair->echecs_consecutifs + 1;
         $pair->forceFill([
             'echecs_consecutifs' => $echecs,
+            // 3 échecs ou plus : hors ligne ; sinon l'état ne change pas.
             'etat' => $echecs >= Contrat::ECHECS_AVANT_HORS_LIGNE ? EtatBibliotheque::HorsLigne : $pair->etat,
         ])->save();
     }
 
     /**
+     * Le cœur du client : envoie la requête, puis décide si la réponse est un succès, un échec ou un refus.
+     *
+     * « callable » : $envoi est une fonction qu'on appelle avec la requête préparée.
+     *
      * @param  callable(PendingRequest): Response  $envoi
      * @return array<mixed>
      */
     private function appeler(Bibliotheque $pair, string $schema, callable $envoi): array
     {
+        // 1. Un pair hors ligne n'est pas appelé : on répond tout de suite 502.
         if ($pair->etat === EtatBibliotheque::HorsLigne) {
             throw $this->injoignable($pair);
         }
 
+        // 2. L'appel lui-même.
         try {
             $reponse = $envoi(self::requete(Http::createPendingRequest(), $pair));
         } catch (ConnectionException) {
@@ -112,11 +125,12 @@ final class ClientPair
             throw $this->injoignable($pair);
         }
 
+        // 3. 429 Too Many Requests : le pair est là mais occupé.
         if ($reponse->status() === 429) {
             throw $this->occupe($pair, $reponse); // pas un échec : le compteur ne bouge pas
         }
 
-        // Une erreur dans les formes du contrat : le pair va bien, c'est la demande qui ne passe pas.
+        // 4. Une erreur dans les formes du contrat : le pair va bien, c'est la demande qui ne passe pas.
         // 401 : il refuse notre jeton réseau. 404 : ce qu'on demande n'existe pas chez lui (une collection…).
         if (in_array($reponse->status(), [401, 404], true) && $this->schemas->respecte($reponse->object(), 'ReponseErreur')) {
             self::noterSucces($pair);
@@ -126,6 +140,7 @@ final class ClientPair
                 : ErreurApi::introuvable();
         }
 
+        // 5. Une réponse 200 qui respecte le schéma attendu : succès. Sinon : échec.
         // json_decode sans « true » : le validateur JSON Schema distingue ainsi un objet {} d'une liste [].
         $corps = $reponse->status() === 200 ? json_decode($reponse->body()) : null;
         if ($corps === null || ! $this->schemas->respecte($corps, $schema)) {
@@ -136,9 +151,11 @@ final class ClientPair
 
         self::noterSucces($pair);
 
+        // ->json() décode la réponse en tableaux PHP, plus pratiques pour la suite.
         return (array) $reponse->json();
     }
 
+    /** L'erreur 502 du contrat : le pair ne répond pas (ou répond hors contrat). */
     private function injoignable(Bibliotheque $pair): ErreurApi
     {
         return ErreurApi::une('ERR_PEER_UNREACHABLE', 'bibliotheque', 'La bibliothèque '.$pair->identifiant.' ne répond pas.');
@@ -147,6 +164,7 @@ final class ClientPair
     /** 503 chez nous, en transmettant son Retry-After s'il en donne un. */
     private function occupe(Bibliotheque $pair, Response $reponse): ErreurApi
     {
+        // Retry-After : le nombre de secondes à attendre avant de réessayer.
         $attente = (int) $reponse->header('Retry-After');
 
         return ErreurApi::une(
