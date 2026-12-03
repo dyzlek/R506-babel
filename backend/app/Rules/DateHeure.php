@@ -12,6 +12,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
  *
  * La règle « date » de Laravel ne suffit pas : elle accepte aussi « tomorrow » ou une date sans fuseau.
  */
+// Une règle de validation à nous : s'utilise dans une FormRequest comme new DateHeure. « implements
+// ValidationRule » : elle promet une méthode validate(), que Laravel appelle pour chaque valeur.
 final class DateHeure implements ValidationRule
 {
     /** Toujours vérifiée, même sur un texte vide (voir App\Rules\Texte). */
@@ -19,6 +21,8 @@ final class DateHeure implements ValidationRule
 
     private const MOTIF = '/\A(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)\z/';
 
+    // $attribute : le nom du champ ; $value : la valeur reçue (mixed = n'importe quel type) ;
+    // $fail : la fonction à appeler avec un message pour refuser.
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if ($value !== null && ! self::estValide($value)) {

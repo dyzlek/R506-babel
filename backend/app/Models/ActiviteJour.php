@@ -24,6 +24,8 @@ class ActiviteJour extends Model
      */
     public static function compter(string $compteur): void
     {
+        // upsert(lignes, colonnes qui identifient la ligne, quoi faire si elle existe déjà).
+        // DB::raw : du SQL écrit tel quel (« recherches + 1 ») ; $compteur ne vient que de notre code.
         static::query()->upsert(
             [['jour' => now()->toDateString(), 'pages_lues' => $compteur === 'pages_lues' ? 1 : 0, 'recherches' => $compteur === 'recherches' ? 1 : 0]],
             ['jour'],

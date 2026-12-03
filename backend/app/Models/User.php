@@ -35,7 +35,10 @@ use Laravel\Sanctum\HasApiTokens;
 // role, suspendu_le et github_id hors de #[Fillable] : un formulaire ne doit jamais pouvoir faire d'un membre
 // un admin, ni le relier au compte GitHub de quelqu'un d'autre. github_id s'affecte à la main (forceFill).
 #[Fillable(['pseudo', 'email', 'password'])]
+// #[Hidden] : jamais dans le JSON si on transformait le modèle en tableau (on passe de toute façon par une Resource).
 #[Hidden(['password', 'github_id', 'remember_token'])]
+// Authenticatable : le modèle de base de Laravel pour un compte qui se connecte. « implements » : User promet
+// d'avoir les méthodes que Filament demande (canAccessPanel, getFilamentName).
 class User extends Authenticatable implements FilamentUser, HasName
 {
     /** @use HasFactory<UserFactory> */
@@ -103,8 +106,10 @@ class User extends Authenticatable implements FilamentUser, HasName
      */
     public function suspendre(): void
     {
+        // forceFill : remplit même une colonne hors de #[Fillable] (on sait ce qu'on fait ici) ; save : écrit en base.
         $this->forceFill(['suspendu_le' => now()])->save();
         $this->tokens()->delete();
+        // DB::table : une requête directe sur une table sans modèle (sessions n'en a pas).
         DB::table('sessions')->where('user_id', $this->id)->delete();
     }
 
@@ -189,6 +194,7 @@ class User extends Authenticatable implements FilamentUser, HasName
      */
     public function signalements(): HasMany
     {
+        // Deuxième argument : le nom de la clé étrangère, car ce n'est pas user_id, celui que Laravel devinerait.
         return $this->hasMany(Signalement::class, 'auteur_id');
     }
 }

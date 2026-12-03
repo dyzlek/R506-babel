@@ -18,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property int $valeur
  * @property CarbonImmutable|null $created_at
  */
+// #[Table] : le nom de la table et, ici, « pas de created_at/updated_at gérés par Laravel ».
+// Pivot : un modèle spécial pour une ligne de table de liaison (plusieurs à plusieurs).
 #[Table('votes', timestamps: false)]
 class Vote extends Pivot
 {

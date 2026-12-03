@@ -29,6 +29,7 @@ class Recherche extends Model
     protected function casts(): array
     {
         return [
+            // Une enum en cast : la colonne texte « exact » devient ModeRecherche::Exact en PHP, et l'inverse.
             'mode' => ModeRecherche::class,
             'portee' => PorteeRecherche::class,
         ];

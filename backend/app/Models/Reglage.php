@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Cache;
  * @property string $cle
  * @property string $valeur
  */
+// La clé primaire est la colonne cle, un texte (pas un nombre qui augmente tout seul).
 #[Table(key: 'cle', keyType: 'string', incrementing: false, timestamps: false)]
 #[Fillable(['cle', 'valeur'])]
 class Reglage extends Model
@@ -44,6 +45,7 @@ class Reglage extends Model
 
     protected static function booted(): void
     {
+        // saved / deleted : après chaque enregistrement ou suppression, on oublie la valeur en cache.
         static::saved(fn (Reglage $reglage) => Cache::forget('reglage.'.$reglage->cle));
         static::deleted(fn (Reglage $reglage) => Cache::forget('reglage.'.$reglage->cle));
     }
@@ -53,14 +55,18 @@ class Reglage extends Model
     {
         // Rangé dans un tableau : le cache ne garde pas null, et un réglage jamais enregistré serait relu
         // en base à chaque requête. ['v' => null] se garde, lui.
+        // rememberForever(clé, fn) : rend la valeur en cache ; si elle manque, lance fn, garde son résultat
+        // et le rend. find($cle) cherche par clé primaire ; ?-> : null si le réglage n'existe pas.
         $enregistree = Cache::rememberForever('reglage.'.$cle, fn () => ['v' => static::query()->find($cle)?->valeur])['v'];
 
+        // ?? enchaîné : la première valeur qui n'est pas null, de gauche à droite.
         return $enregistree ?? $parDefaut ?? self::PAR_DEFAUT[$cle] ?? '';
     }
 
     /** Écrit (ou crée) un réglage. Le cache est vidé par l'événement saved. */
     public static function ecrire(string $cle, string $valeur): void
     {
+        // updateOrCreate(recherche, valeurs) : met à jour la ligne trouvée, ou la crée.
         static::query()->updateOrCreate(['cle' => $cle], ['valeur' => $valeur]);
     }
 
@@ -72,6 +78,7 @@ class Reglage extends Model
 
     public static function quotaApi(): int
     {
+        // max : le plus grand des deux, donc jamais moins que le minimum du contrat.
         return max(Contrat::QUOTA_MIN_PAR_MINUTE, (int) static::valeur(self::QUOTA_API));
     }
 

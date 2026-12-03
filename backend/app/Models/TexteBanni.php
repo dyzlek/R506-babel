@@ -45,6 +45,7 @@ class TexteBanni extends Model
     /** SHA-256 du texte normalisé. */
     public static function empreinteDe(string $texte): string
     {
+        // Même texte = même empreinte : deux bibliothèques qui bannissent le même texte se reconnaissent.
         return hash('sha256', $texte);
     }
 

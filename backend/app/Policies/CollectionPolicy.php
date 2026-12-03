@@ -15,6 +15,7 @@ use Illuminate\Auth\Access\Response;
  */
 class CollectionPolicy
 {
+    // view, update, delete : les noms d'action que le contrôleur demande (#[Authorize('view', 'collection')]).
     public function view(User $user, Collection $collection): Response
     {
         return $this->seulementLAuteur($user, $collection);

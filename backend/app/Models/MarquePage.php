@@ -19,7 +19,7 @@ class MarquePage extends Model
     /** @use HasFactory<MarquePageFactory> */
     use HasFactory;
 
-    const UPDATED_AT = null;
+    const UPDATED_AT = null; // seulement created_at : un marque-page se garde ou se supprime
 
     /**
      * Valeur par défaut côté modèle aussi : Eloquent ne relit pas la ligne après l'insertion.
