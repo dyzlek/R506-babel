@@ -21,6 +21,9 @@ use Throwable;
  *
  * Trois parties : fabriquer une erreur, traduire celles de Laravel et du moteur, répondre.
  */
+// final : personne ne peut hériter de cette classe. extends Exception : on peut la lancer avec « throw ».
+// Une exception interrompt le code en cours et remonte jusqu'à ce que quelqu'un l'attrape : ici, Laravel,
+// qui appelle render() (en bas) pour fabriquer la réponse JSON.
 final class ErreurApi extends Exception
 {
     /**
@@ -60,6 +63,8 @@ final class ErreurApi extends Exception
      * @param  list<array{code: string, champ: ?string, message: string}>  $erreurs
      * @param  array<string, string>  $entetes  par exemple Retry-After pour un 429, ou WWW-Authenticate pour un 401
      */
+    // « public readonly » dans le constructeur : la propriété $this->erreurs est créée et remplie d'un coup,
+    // lisible de l'extérieur, jamais modifiable ensuite.
     public function __construct(
         public readonly array $erreurs,
         private readonly array $entetes = [],
@@ -75,6 +80,8 @@ final class ErreurApi extends Exception
      *
      * @param  array<string, string>  $entetes
      */
+    // Une « fabrique » : ErreurApi::une(...) est plus lisible que new ErreurApi([[...]]). « = [] » : valeur
+    // par défaut si on ne passe pas l'argument.
     public static function une(string $code, ?string $champ, string $message, array $entetes = []): self
     {
         return new self([['code' => $code, 'champ' => $champ, 'message' => $message]], $entetes);
@@ -112,6 +119,8 @@ final class ErreurApi extends Exception
     /** null : ce n'est pas une erreur du client, Laravel répond 500 et l'écrit dans le journal. */
     public static function depuis(Throwable $e, Request $request): ?self
     {
+        // match (true) : la première ligne dont la condition est vraie gagne. instanceof : « est-ce un objet de
+        // cette classe (ou d'une classe fille) ? ». L'ordre compte.
         return match (true) {
             // Le moteur : versTableau() donne déjà code, champ, message. CleInvalide n'en est pas une : 500.
             $e instanceof ErreurMoteur => self::depuisMoteur($e),
@@ -144,7 +153,7 @@ final class ErreurApi extends Exception
             // « cible » absente entraîne aussi « cible.type » absent : une seule erreur suffit, sur le parent.
             foreach (array_keys($erreurs) as $refuse) {
                 if (str_starts_with($champ, $refuse.'.')) {
-                    continue 2;
+                    continue 2; // passe au champ suivant de la boucle extérieure (2 boucles plus haut)
                 }
             }
 
@@ -156,6 +165,7 @@ final class ErreurApi extends Exception
             ];
         }
 
+        // array_values : oublie les clés (les noms de champs) pour obtenir une simple liste [0, 1, 2…].
         return new self(array_values($erreurs));
     }
 
@@ -195,6 +205,7 @@ final class ErreurApi extends Exception
      */
     public function statut(): ?int
     {
+        // array_map applique la fonction à chaque erreur : on obtient la liste de leurs statuts.
         $statuts = array_map(fn (array $erreur) => self::STATUTS[$erreur['code']] ?? null, $this->erreurs);
 
         if ($statuts === [] || in_array(null, $statuts, true)) {
@@ -222,6 +233,7 @@ final class ErreurApi extends Exception
             'message' => $erreur['message'],
         ], $this->erreurs);
 
+        // response()->json(données, statut HTTP, en-têtes) : la réponse JSON que reçoit le client.
         return response()->json(['erreurs' => $erreurs], $statut, $this->entetes);
     }
 }

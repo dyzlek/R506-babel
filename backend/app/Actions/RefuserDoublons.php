@@ -23,6 +23,7 @@ final class RefuserDoublons
      * @param  array<string, mixed>  $champs  seuls « pseudo » et « email » sont regardés
      * @param  User|null  $sauf  le membre qui modifie son profil : garder son propre pseudo n'est pas un doublon
      */
+    // __invoke : l'objet s'appelle comme une fonction : app(RefuserDoublons::class)($champs, $membre).
     public function __invoke(array $champs, ?User $sauf = null): void
     {
         $erreurs = [];
@@ -33,10 +34,12 @@ final class RefuserDoublons
 
             $pris = User::query()
                 ->where($champ, $champs[$champ])
+                // when(condition, fn) : n'ajoute le filtre que si la condition est vraie (sinon, rien).
                 ->when($sauf !== null, fn ($query) => $query->whereKeyNot($sauf?->id))
                 ->exists();
 
             if ($pris) {
+                // $liste[] = … ajoute un élément au bout de la liste.
                 $erreurs[] = ['code' => 'ERR_ALREADY_EXISTS', 'champ' => $champ, 'message' => $message];
             }
         }

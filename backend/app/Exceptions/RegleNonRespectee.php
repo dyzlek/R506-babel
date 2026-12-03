@@ -15,4 +15,6 @@ use DomainException;
  * C'est une erreur de programmation (un contrôleur doit valider avant d'enregistrer) : elle n'est
  * pas traduite en 422, elle reste un 500 journalisé.
  */
+// Une classe vide : seul son nom compte, il dit quelle sorte d'erreur c'est. DomainException est une
+// exception de PHP pour « une valeur contraire aux règles du métier ».
 final class RegleNonRespectee extends DomainException {}

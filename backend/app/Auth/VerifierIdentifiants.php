@@ -17,6 +17,7 @@ final class VerifierIdentifiants
     public function __invoke(string $email, string $motDePasse): ?User
     {
         // L'email est rangé en minuscules (inscription, import, GitHub) : on cherche pareil.
+        // first() : la première ligne trouvée, ou null s'il n'y en a aucune.
         $user = User::query()->where('email', Str::lower($email))->first();
 
         // Hash::check compare au hachage stocké ; on ne lit jamais le mot de passe en clair.

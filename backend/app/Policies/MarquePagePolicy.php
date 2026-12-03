@@ -15,6 +15,7 @@ use Illuminate\Auth\Access\Response;
  */
 class MarquePagePolicy
 {
+    // $user : le membre connecté, donné par Laravel ; $marquePage : celui de l'URL. Response::allow() laisse passer.
     public function update(User $user, MarquePage $marquePage): Response
     {
         return $marquePage->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();

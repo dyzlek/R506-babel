@@ -49,8 +49,11 @@ class Annotation extends Model
      * @param  Builder<static>  $query
      */
     #[Scope]
+    // ?User : un User ou null. Appel : Annotation::query()->visiblesPour($membre)->get().
     protected function visiblesPour(Builder $query, ?User $lecteur): void
     {
+        // « use ($lecteur) » : rend la variable visible dans la fonction anonyme (function () {…}).
+        // whereHas('adresse', …) : garde les annotations dont l'adresse respecte la condition (sous-requête SQL).
         $query->where(function (Builder $q) use ($lecteur): void {
             $q->where(fn (Builder $publiques) => $publiques
                 ->where('est_publique', true)

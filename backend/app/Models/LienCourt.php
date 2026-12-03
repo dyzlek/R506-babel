@@ -29,7 +29,7 @@ class LienCourt extends Model
     /** @use HasFactory<LienCourtFactory> */
     use HasFactory, Signalable; // signalements(), signalementDe() : V17, V18
 
-    const UPDATED_AT = null;
+    const UPDATED_AT = null; // un lien ne se modifie pas : pas de colonne updated_at
 
     /**
      * La base met visites à 0 par défaut, mais un modèle tout juste créé ne relit pas la ligne : sans ceci,
@@ -50,6 +50,7 @@ class LienCourt extends Model
     {
         // Mêmes règles que les contraintes CHECK de la migration, dites en français avant d'écrire.
         static::saving(function (LienCourt $lien): void {
+            // Les deux nulles, ou les deux remplies : les deux tests donnent la même réponse, et c'est refusé.
             if (($lien->adresse_id === null) === ($lien->collection_id === null)) {
                 throw new RegleNonRespectee('Règle 11 : un lien court vise exactement une cible, une adresse ou une collection.');
             }
@@ -76,6 +77,7 @@ class LienCourt extends Model
     {
         $slug = '';
         for ($i = 0; $i < 8; $i++) {
+            // .= ajoute au bout du texte ; [n] lit le n-ième caractère (0 = le premier).
             $slug .= self::SYMBOLES_SLUG[random_int(0, strlen(self::SYMBOLES_SLUG) - 1)];
         }
 
@@ -84,6 +86,7 @@ class LienCourt extends Model
 
     public function estExpire(): bool
     {
+        // isPast : la date est-elle déjà passée ?
         return $this->expire_le !== null && $this->expire_le->isPast();
     }
 

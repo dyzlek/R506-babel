@@ -14,8 +14,14 @@ use Illuminate\Auth\Access\Response;
  */
 class AnnotationPolicy
 {
+    /**
+     * Une méthode par action. Laravel l'appelle tout seul grâce à #[Authorize('update', 'annotation')] sur le
+     * contrôleur, en lui passant le membre connecté et l'annotation de l'URL. allow() laisse passer ;
+     * denyAsNotFound() arrête la requête par un 404.
+     */
     public function update(User $user, Annotation $annotation): Response
     {
+        // condition ? si vrai : si faux. === compare valeur ET type (deux entiers ici).
         return $annotation->user_id === $user->id ? Response::allow() : Response::denyAsNotFound();
     }
 

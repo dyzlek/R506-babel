@@ -50,6 +50,10 @@ class Bibliotheque extends Model
         ];
     }
 
+    /**
+     * booted() : appelée une fois par Laravel au chargement du modèle. On y branche des « événements » :
+     * static::saving(fn) lance fn juste avant chaque enregistrement (création ou modification).
+     */
     protected static function booted(): void
     {
         // Règle 5 : une seule ligne est_locale. La base le garantit (index unique partiel) ; ici, on
@@ -57,7 +61,7 @@ class Bibliotheque extends Model
         static::saving(function (Bibliotheque $bibliotheque): void {
             if ($bibliotheque->est_locale && static::query()
                 ->where('est_locale', true)
-                ->whereKeyNot($bibliotheque->getKey())
+                ->whereKeyNot($bibliotheque->getKey()) // sauf elle-même (cas d'une modification)
                 ->exists()) {
                 throw new RegleNonRespectee('Règle 5 : une seule bibliothèque peut être la bibliothèque locale.');
             }
@@ -76,6 +80,7 @@ class Bibliotheque extends Model
             return $locale;
         }
 
+        // new self([...]) crée l'objet en mémoire avec ces colonnes ; rien n'est écrit avant save().
         $locale = new self([
             'identifiant' => config('bibliotheque.identifiant'),
             'nom' => config('bibliotheque.nom'),
@@ -100,6 +105,7 @@ class Bibliotheque extends Model
     #[Scope]
     protected function connues(Builder $query): void
     {
+        // where(fn …) met le « ou » entre parenthèses en SQL : (est_locale OU vue dans l'annuaire).
         $query->where(fn (Builder $q) => $q->where('est_locale', true)->orWhereNotNull('vue_annuaire_le'));
     }
 
@@ -111,6 +117,7 @@ class Bibliotheque extends Model
     #[Scope]
     protected function pairs(Builder $query): void
     {
+        // Un scope peut en appeler un autre : connues() ci-dessus.
         $query->connues()->where('est_locale', false)->orderBy('identifiant');
     }
 
@@ -124,6 +131,7 @@ class Bibliotheque extends Model
         return ! $this->est_locale
             && $this->etat !== EtatBibliotheque::HorsLigne
             && $this->vue_annuaire_le !== null
+            // now()->subMinutes(15) : la date d'il y a 15 minutes (Carbon, la bibliothèque de dates de Laravel).
             && $this->vue_annuaire_le->greaterThan(now()->subMinutes(Contrat::ANNONCE_VALABLE_MINUTES));
     }
 

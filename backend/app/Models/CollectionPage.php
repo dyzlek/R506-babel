@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property int $position
  * @property bool $a_convertir Adresse importée qui désigne encore l'ancienne bibliothèque (M12).
  */
+// Pivot : modèle d'une ligne de table de liaison. timestamps: false : pas de created_at/updated_at ici.
 #[Table('collection_pages', timestamps: false)]
 class CollectionPage extends Pivot
 {

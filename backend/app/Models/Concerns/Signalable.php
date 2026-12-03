@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @phpstan-require-extends Model
  */
+// trait : un paquet de méthodes qu'on « colle » dans plusieurs classes avec « use Signalable; ».
 trait Signalable
 {
     /** @return HasMany<Signalement, $this> */

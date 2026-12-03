@@ -40,6 +40,7 @@ class Signalement extends Model
     protected static function booted(): void
     {
         static::saving(function (Signalement $signalement): void {
+            // array_filter garde les éléments pour lesquels la fonction répond true : ici, les id non nuls.
             $cibles = array_filter([$signalement->annotation_id, $signalement->collection_id, $signalement->lien_court_id],
                 fn (?int $id): bool => $id !== null);
 
@@ -73,7 +74,12 @@ class Signalement extends Model
         $this->decider($admin, StatutSignalement::Rejete, false);
     }
 
-    /** @param  \DateTimeInterface|null|false  $masqueLe  false : ne pas toucher au contenu */
+    /**
+     * Type « A|B|C » : la valeur peut être de l'un de ces types (une date, null ou false).
+     * private : appelable seulement depuis cette classe.
+     *
+     * @param  \DateTimeInterface|null|false  $masqueLe  false : ne pas toucher au contenu
+     */
     private function decider(User $admin, StatutSignalement $statut, \DateTimeInterface|null|false $masqueLe): void
     {
         DB::transaction(function () use ($admin, $statut, $masqueLe): void {
@@ -82,6 +88,7 @@ class Signalement extends Model
                 $contenu->forceFill(['masque_le' => $masqueLe])->save(); // masque_le hors #[Fillable]
             }
 
+            // associate : remplit la clé étrangère traite_par_id avec l'id de l'admin.
             $this->traitePar()->associate($admin);
             $this->forceFill(['statut' => $statut, 'traite_le' => now()])->save();
         });

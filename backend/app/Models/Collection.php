@@ -61,7 +61,7 @@ class Collection extends Model
             ->using(CollectionPage::class)
             ->as('rangement')
             ->withPivot('position', 'a_convertir')
-            ->orderByPivot('position');
+            ->orderByPivot('position'); // toujours dans l'ordre des positions, sans avoir à le redemander
     }
 
     /**
@@ -72,6 +72,7 @@ class Collection extends Model
      */
     public function pagesMontrees(): BelongsToMany
     {
+        // « adresses. » devant la colonne : la requête joint deux tables, on précise laquelle.
         return $this->pages()->whereNull('adresses.texte_banni_id');
     }
 
@@ -98,15 +99,19 @@ class Collection extends Model
      */
     public function ranger(Closure $changer): void
     {
+        // DB::transaction : tout ce qui est dans la fonction réussit ensemble, ou rien n'est gardé (en cas
+        // d'exception, la base revient à l'état d'avant).
         DB::transaction(function () use ($changer): void {
             $table = DB::table('collection_pages')->where('collection_id', $this->id);
 
             $actuelles = [];
+            // clone : une copie de la requête, pour garder $table intacte (elle sert plus bas au delete).
             foreach ($table->clone()->orderBy('position')->get(['adresse_id', 'a_convertir']) as $ligne) {
                 $actuelles[] = ['adresse_id' => (int) $ligne->adresse_id, 'a_convertir' => (bool) $ligne->a_convertir];
             }
 
             $nouvelles = [];
+            // $i : l'indice dans la liste (0, 1, 2…) ; la position commence à 1.
             foreach ($changer($actuelles) as $i => $ligne) {
                 $nouvelles[] = ['collection_id' => $this->id, 'position' => $i + 1, ...$ligne];
             }
