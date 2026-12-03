@@ -26,6 +26,7 @@ class AvatarInitiales implements AvatarProvider
             .htmlspecialchars(mb_strtoupper($initiales), ENT_XML1)
             .'</text></svg>';
 
+        // Une URL « data: » contient l'image elle-même (encodée en base64) : rien n'est téléchargé.
         return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 

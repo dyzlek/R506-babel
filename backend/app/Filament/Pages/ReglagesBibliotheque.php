@@ -29,6 +29,8 @@ use Illuminate\Support\Facades\DB;
  *
  * @property-read Schema $form
  */
+// Une page Filament sur mesure (/admin/reglages). Filament est écrit avec Livewire : les propriétés
+// publiques ($data) gardent l'état du formulaire entre deux clics, sans écrire de JavaScript.
 class ReglagesBibliotheque extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
@@ -42,6 +44,7 @@ class ReglagesBibliotheque extends Page
     /** @var array<string, mixed>|null */
     public ?array $data = [];
 
+    // mount() : appelée à l'ouverture de la page ; fill() pré-remplit le formulaire avec les valeurs actuelles.
     public function mount(): void
     {
         $ici = Bibliotheque::locale();
@@ -56,6 +59,8 @@ class ReglagesBibliotheque extends Page
         ]);
     }
 
+    // Le formulaire, décrit champ par champ ; Filament dessine le HTML. required, maxLength… : la validation,
+    // vérifiée côté serveur à l'envoi. disabled + dehydrated(false) : affiché mais jamais renvoyé.
     public function form(Schema $schema): Schema
     {
         return $schema
@@ -95,6 +100,7 @@ class ReglagesBibliotheque extends Page
     public function save(): void
     {
         /** @var array{nom: string, description: ?string, inscriptions_ouvertes: bool, quota_api: int|string, quota_publications: int|string} $data */
+        // getState() : valide le formulaire et rend ses valeurs (ou affiche les erreurs et s'arrête).
         $data = $this->form->getState();
 
         // Une transaction : on n'enregistre pas le nom sans les réglages, ou l'inverse.

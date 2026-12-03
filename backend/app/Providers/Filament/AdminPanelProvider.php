@@ -25,6 +25,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
  * Ressources, pages et widgets sont trouvés tout seuls dans app/Filament (discover…) : en ajouter un, c'est
  * créer le fichier, rien à déclarer ici.
  */
+// Un service provider propre à Filament : panel() décrit le back-office par une suite d'appels enchaînés.
 class AdminPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel

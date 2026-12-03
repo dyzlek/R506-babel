@@ -23,6 +23,8 @@ use Laravel\Sanctum\Sanctum;
  * Les réglages de l'application, lus au démarrage de chaque requête.
  * Le moteur n'est pas enregistré ici : son paquet le fait tout seul (découverte automatique de Laravel).
  */
+// Un « service provider » : Laravel l'appelle au démarrage. register() sert à déclarer des services,
+// boot() à régler l'application une fois tout chargé.
 class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
@@ -46,6 +48,8 @@ class AppServiceProvider extends ServiceProvider
         // A2, à chaque requête : le jeton d'un compte suspendu ne vaut plus rien, comme un jeton inconnu (401).
         // suspendre() efface déjà ses jetons ; ce contrôle couvre aussi une suspension posée autrement
         // (tinker, base modifiée à la main). Pas de 403 ici : le contrat ne le prévoit qu'à la connexion.
+        // Sanctum appelle cette fonction pour chaque jeton reçu : $valide dit s'il est bon et pas expiré ;
+        // on ajoute « et son compte n'est pas suspendu ». tokenable : le compte à qui appartient le jeton.
         Sanctum::authenticateAccessTokensUsing(
             fn (PersonalAccessToken $jeton, bool $valide): bool => $valide
                 && ! ($jeton->tokenable instanceof User && $jeton->tokenable->estSuspendu()),
@@ -62,12 +66,14 @@ class AppServiceProvider extends ServiceProvider
      */
     private function limitesDeDebit(): void
     {
+        // ($id = …) !== null : range l'id du membre dans $id ET teste s'il existe, en une fois.
         $client = fn (Request $request): string => ($id = auth('sanctum')->id()) !== null
             ? 'membre:'.$id
             : 'ip:'.$request->ip();
 
         // Les lectures. Un compteur par porte : naviguer dans l'application ne doit pas entamer les 60 requêtes
         // par minute que le contrat promet à chaque IP sur la porte réseau.
+        // RateLimiter::for(nom, fn) : la limite que « throttle:nom » applique. ->by(clé) : un compteur par clé.
         RateLimiter::for('api-publique', fn (Request $request) => Limit::perMinute(Reglage::quotaApi())
             ->by(($request->is('api/v1/app/*') ? 'application|' : 'reseau|').$client($request)));
 
@@ -81,6 +87,7 @@ class AppServiceProvider extends ServiceProvider
             $email = is_string($request->input('email')) ? Str::lower($request->input('email')) : '';
 
             return [
+                // sha1 de l'email : la clé du compteur (rangée dans le cache) ne contient pas l'email en clair.
                 Limit::perMinute(5)->by('connexion:'.sha1($email).'|'.$request->ip()),
                 Limit::perMinute(30)->by('connexion:'.$request->ip()),
             ];

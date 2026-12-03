@@ -8,6 +8,7 @@ use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
 
 /** A11 : les pages les plus partagées, par visites de leurs liens courts. */
+// Un widget en forme de tableau, sur le tableau de bord de /admin.
 class PagesLesPlusPartagees extends TableWidget
 {
     protected static ?int $sort = 3;
@@ -20,6 +21,7 @@ class PagesLesPlusPartagees extends TableWidget
     {
         return $table
             ->query(fn () => Adresse::query()
+                // Seulement les adresses qui ont au moins un lien court ; withSum ajoute liens_courts_sum_visites.
                 ->whereHas('liensCourts')
                 ->with('bibliotheque')
                 ->withSum('liensCourts', 'visites')

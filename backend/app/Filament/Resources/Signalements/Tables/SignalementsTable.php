@@ -26,12 +26,14 @@ class SignalementsTable
 {
     public static function configure(Table $table): Table
     {
+        // Une fonction rangée dans une variable : $admin() rend l'administrateur connecté, au moment du clic.
         $admin = function (): User {
             /** @var User */
             return Auth::user();
         };
 
         return $table
+            // modifyQueryUsing : ajoute à la requête de la liste ; with : charge les relations d'avance (pas de N+1).
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['annotation', 'collection', 'lienCourt', 'auteur', 'traitePar']))
             ->columns([
                 TextColumn::make('type')
@@ -46,6 +48,7 @@ class SignalementsTable
                     ->state(fn (Signalement $record): string => self::apercu($record))
                     ->wrap(),
                 TextColumn::make('motif')->limit(80)->wrap(),
+                // « auteur.pseudo » : la colonne pseudo de la relation auteur ; placeholder : affiché si c'est vide.
                 TextColumn::make('auteur.pseudo')->label('Signalé par')->placeholder('visiteur'),
                 TextColumn::make('masque')
                     ->label('Contenu masqué')
@@ -64,6 +67,8 @@ class SignalementsTable
                     ])
                     ->default(StatutSignalement::EnAttente->value),
             ])
+            // Un bouton par ligne. requiresConfirmation : une fenêtre demande de confirmer ; visible : le bouton
+            // n'apparaît que si la condition est vraie ; action : ce qui se passe au clic (une méthode du modèle).
             ->recordActions([
                 Action::make('masquer')
                     ->color('danger')

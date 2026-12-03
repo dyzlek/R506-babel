@@ -22,6 +22,8 @@ use Illuminate\Validation\Rule;
  * Le mot de passe est demandé sans écho, deux fois, et jamais passé en argument : un argument reste dans
  * l'historique du terminal et se voit dans la liste des processus.
  */
+// {email} : un argument obligatoire ; {--pseudo=} : une option facultative avec une valeur.
+// Exemple : php artisan babel:admin moi@exemple.fr --pseudo=moi
 #[Signature('babel:admin {email : L\'email du compte} {--pseudo= : Le pseudo, si le compte est à créer}')]
 #[Description('Crée le premier administrateur, ou promeut un compte existant')]
 class CreerAdministrateur extends Command
@@ -41,7 +43,9 @@ class CreerAdministrateur extends Command
             return self::SUCCESS;
         }
 
+        // ?: : la valeur de gauche si elle n'est pas vide, sinon celle de droite (ici, ce qui précède le @).
         $pseudo = (string) ($this->option('pseudo') ?: Str::before($email, '@'));
+        // secret() : demande une saisie au clavier sans l'afficher.
         $motDePasse = (string) $this->secret('Mot de passe ('.Contrat::MOT_DE_PASSE_MIN.' caractères au moins)');
         if ($motDePasse !== (string) $this->secret('Le même, une seconde fois')) {
             $this->error('Les deux mots de passe sont différents. Rien n\'a été créé.');
@@ -49,6 +53,7 @@ class CreerAdministrateur extends Command
             return self::FAILURE;
         }
 
+        // Validator::make(données, règles) : les mêmes règles qu'une FormRequest, hors d'une requête HTTP.
         $validation = Validator::make(
             ['pseudo' => $pseudo, 'email' => $email, 'mot_de_passe' => $motDePasse],
             [
@@ -65,6 +70,7 @@ class CreerAdministrateur extends Command
             return self::FAILURE;
         }
 
+        // create : insère la ligne ; le mot de passe est haché par le cast « hashed » de User.
         $admin = User::query()->create(['pseudo' => $pseudo, 'email' => $email, 'password' => $motDePasse]);
         $admin->promouvoir();
         $this->info("Administrateur « {$pseudo} » créé. Le back-office est sur /admin.");

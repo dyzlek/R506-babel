@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\DB;
  * Lancée après chaque import, puis toutes les 10 minutes (routes/console.php) : une page dont l'origine ne répond
  * pas reste à convertir et sera réessayée. ShouldBeUnique : jamais deux conversions en même temps.
  */
+// Une tâche (« job ») : ConvertirAdressesImportees::dispatch() la range dans la file (table jobs), et
+// « php artisan queue:work » l'exécute plus tard, hors de la requête HTTP. ShouldQueue : passer par la file.
 class ConvertirAdressesImportees implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
@@ -41,6 +43,7 @@ class ConvertirAdressesImportees implements ShouldBeUnique, ShouldQueue
     /** Le moteur est injecté ici, jamais dans le constructeur : une tâche en file est sérialisée, et lui refuse de l'être. */
     public function handle(LecteurPages $lecteur, Moteur $moteur): void
     {
+        // pluck : une seule colonne, en liste ; merge : met les listes bout à bout ; unique : retire les doublons.
         $adresseIds = MarquePage::query()->where('a_convertir', true)->pluck('adresse_id')
             ->merge(CollectionPage::query()->where('a_convertir', true)->pluck('adresse_id'))
             ->merge(Annotation::query()->where('a_convertir', true)->pluck('adresse_id'))
@@ -54,6 +57,8 @@ class ConvertirAdressesImportees implements ShouldBeUnique, ShouldQueue
             ->merge(Collection::query()->whereHas('pages', fn ($q) => $q->where('collection_pages.a_convertir', true))->pluck('user_id'))
             ->unique();
 
+        // keyBy('id') : la liste devient un tableau indexé par id ($anciennes[12]). Les textes reviennent
+        // avec ces mêmes clés, d'où $ancienneId dans la boucle.
         $anciennes = Adresse::query()->with('bibliotheque')->whereIn('id', $adresseIds)->get()->keyBy('id');
         $textes = $lecteur->lire($anciennes->map(fn (Adresse $a) => new PageDesignee($a->bibliotheque->identifiant, $a->ecriture()))->all());
 
@@ -68,6 +73,7 @@ class ConvertirAdressesImportees implements ShouldBeUnique, ShouldQueue
         }
 
         foreach ($membres as $membre) {
+            // Cache::put(clé, valeur, jusqu'à quand) : gardée 30 jours.
             Cache::put(self::cleTentative((int) $membre), now()->toIso8601String(), now()->addDays(30));
         }
     }

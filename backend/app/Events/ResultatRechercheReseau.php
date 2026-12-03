@@ -14,6 +14,7 @@ use Illuminate\Foundation\Events\Dispatchable;
  * Canal public : l'identifiant est un UUID v4 tiré par l'application web, impossible à deviner.
  * ShouldBroadcastNow : publié tout de suite, depuis la tâche du pair, sans repasser par la file.
  */
+// Un événement diffusé par WebSocket : voir RechercheReseauTerminee pour les trois méthodes.
 class ResultatRechercheReseau implements ShouldBroadcastNow
 {
     use Dispatchable;

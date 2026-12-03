@@ -15,6 +15,7 @@ use Illuminate\Console\Command;
 #[Description('Relève les textes bannis des pairs (jeton réseau) et les propose à l\'administrateur')]
 class ReleverTextesBannis extends Command
 {
+    // Commande Artisan (voir AnnoncerAuReseau) : le travail est dans App\Reseau\ReleveTextesBannis.
     public function handle(ReleveTextesBannis $releve): int
     {
         $bilan = $releve->relever();

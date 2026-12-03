@@ -15,6 +15,7 @@ use Illuminate\Console\Command;
 #[Description('Vérifie que chaque pair répond, et note les changements de clé')]
 class ControlerLesPairs extends Command
 {
+    // Commande Artisan (voir AnnoncerAuReseau) : le travail est dans App\Reseau\ControlePairs, injecté ici.
     public function handle(ControlePairs $controle): int
     {
         $bilan = $controle->controler();

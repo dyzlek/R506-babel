@@ -24,6 +24,7 @@ class UsersTable
 {
     public static function configure(Table $table): Table
     {
+        // Vrai si la ligne n'est pas le compte de l'administrateur connecté. $record : le compte de la ligne.
         $pasMoi = fn (User $record): bool => $record->id !== Auth::id();
 
         return $table
@@ -41,6 +42,7 @@ class UsersTable
                     Role::Membre->value => 'Membre',
                     Role::Admin->value => 'Administrateur',
                 ]),
+                // TernaryFilter : trois choix (tous, oui, non) ; queries dit quelle requête pour oui et pour non.
                 TernaryFilter::make('suspendu')
                     ->label('Suspendu')
                     ->queries(

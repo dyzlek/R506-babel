@@ -15,6 +15,8 @@ use Filament\Tables\Table;
  * A4 : la file des signalements. Pas de création ni de modification à la main : un signalement vient
  * d'un visiteur ou d'un membre (V17), l'administrateur décide (masquer, rétablir, rejeter).
  */
+// Un écran Filament pour le modèle Signalement (voir BibliothequeResource). La table est rangée à part, dans
+// Tables/SignalementsTable.php, pour garder ce fichier court.
 class SignalementResource extends Resource
 {
     protected static ?string $model = Signalement::class;
