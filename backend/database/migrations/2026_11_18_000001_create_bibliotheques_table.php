@@ -10,6 +10,17 @@ use Illuminate\Support\Facades\Schema;
  * une bibliothèque a un identifiant stable et une URL qui change. Aucune date de création au MLD.
  * Ni liste blanche ni liste noire : le réseau est ouvert.
  */
+/*
+ * Une migration décrit un changement du schéma de la base, en PHP. « php artisan migrate » lance up() pour
+ * chaque migration pas encore passée, dans l'ordre des noms de fichiers (d'où la date au début) ;
+ * « migrate:rollback » lance down(), qui défait up(). « return new class » : une classe sans nom, il n'en
+ * faut qu'une par fichier.
+ *
+ * Dans Schema::create, chaque ligne $table->… est une colonne : id() la clé primaire auto-incrémentée,
+ * string(nom, taille) un texte court, text un texte long, boolean, timestamp une date. nullable() : peut
+ * rester vide ; default(x) : valeur si on n'en donne pas ; unique() : deux lignes ne peuvent pas avoir la
+ * même valeur. Dans les autres migrations, foreignId('x_id')->constrained('xs') est une clé étrangère.
+ */
 return new class extends Migration
 {
     public function up(): void

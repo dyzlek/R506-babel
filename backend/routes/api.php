@@ -37,6 +37,15 @@ use Illuminate\Support\Facades\Route;
 | Limites de débit : « throttle:nom » est défini dans AppServiceProvider ; « throttle:essais,minutes,préfixe »
 | a son propre compteur grâce au préfixe.
 | {adresse} n'a pas de motif : une adresse mal écrite doit arriver au contrôleur, qui répond avec les codes du contrat.
+|
+| Lire une ligne : Route::get('pages/{adresse}', PageController::class)->name('pages.show')
+| - get / post / put / patch / delete : la méthode HTTP ;
+| - 'pages/{adresse}' : le chemin, {adresse} est un morceau variable passé au contrôleur ;
+| - PageController::class : le contrôleur appelé (une seule méthode __invoke), ou [Classe::class, 'methode'] ;
+| - name : un nom pour retrouver la route (route('api.pages.show')), sans recopier son adresse.
+| group(fn) : toutes les routes dans la fonction partagent le préfixe, le nom ou les middlewares posés avant.
+| apiResource('collections', …) : les 5 routes classiques d'un coup (index, store, show, update, destroy).
+| « php artisan route:list » affiche toutes les routes, avec leur méthode, leur nom et leur contrôleur.
 */
 Route::name('api.')->group(function () {
 

@@ -3,6 +3,9 @@
 /*
  * Tests d'architecture (Pest arch) : des règles du projet vérifiées sur tout le code, pas sur un exemple.
  * Une règle écrite ici casse la CI dès qu'un fichier, même nouveau, ne la respecte plus.
+ *
+ * Lire une règle : arch('titre')->expect('App\Models')->toExtend(Model::class) se lit « tout ce qui est dans
+ * App\Models doit hériter de Model ». ->not inverse ; toBeUsed / toUse : « est appelé » / « appelle ».
  */
 
 use App\Http\Controllers\Controller;

@@ -11,8 +11,11 @@ use Illuminate\Database\Eloquent\Factories\Factory;
  *
  * @extends Factory<Bibliotheque>
  */
+// Une factory fabrique des lignes de test : Bibliotheque::factory()->create() en écrit une en base avec les
+// valeurs de definition() ; on peut en remplacer certaines : ->create(['nom' => 'Ici']).
 class BibliothequeFactory extends Factory
 {
+    // fake() : Faker, qui invente des valeurs crédibles (villes, phrases, nombres…). unique() : jamais deux fois la même.
     public function definition(): array
     {
         $numero = fake()->unique()->numberBetween(1, 99);

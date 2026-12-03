@@ -14,6 +14,8 @@ return new class extends Migration
     {
         Schema::create('adresses', function (Blueprint $table) {
             $table->id();
+            // Clé étrangère vers bibliotheques.id. restrictOnDelete : la base refuse d'effacer une bibliothèque
+            // qui a encore des adresses (cascadeOnDelete, ailleurs, effacerait les lignes qui pointent vers elle).
             $table->foreignId('bibliotheque_id')->constrained('bibliotheques')->restrictOnDelete();
             $table->string('hexagone', 3004); // base 36, jusqu'à 3 004 caractères : pas d'index dessus
             $table->unsignedTinyInteger('mur');
