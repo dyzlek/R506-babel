@@ -22,6 +22,7 @@ class PreparerInstallation extends Command
 {
     public function handle(): int
     {
+        // base_path : le chemin complet d'un fichier à la racine du projet Laravel (backend/).
         $env = base_path('.env');
         if (! file_exists($env)) {
             copy(base_path('.env.example'), $env);
@@ -30,7 +31,9 @@ class PreparerInstallation extends Command
 
         $contenu = (string) file_get_contents($env);
 
+        // Le motif cherche une ligne « APP_KEY=quelque chose » (\S+ : au moins un caractère non blanc ; /m : ^ = début de ligne).
         if (preg_match('/^APP_KEY=\S+/m', $contenu) !== 1) {
+            // call : lance une autre commande Artisan depuis celle-ci.
             $this->call('key:generate', ['--force' => true]);
         }
 

@@ -20,6 +20,8 @@ use Filament\Tables\Table;
  *
  * Pas de bouton « bloquer » : le CDC écarte toute liste blanche ou noire, le réseau est ouvert en lecture.
  */
+// Une « Resource » Filament (rien à voir avec les API Resources) : un écran du back-office pour un modèle.
+// Les propriétés static disent quel modèle, quelle adresse (slug), quel nom et quelle icône dans le menu.
 class BibliothequeResource extends Resource
 {
     protected static ?string $model = Bibliotheque::class;
@@ -32,6 +34,7 @@ class BibliothequeResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGlobeAlt;
 
+    // La liste : une colonne par TextColumn ; searchable() ajoute la recherche, badge() une pastille colorée.
     public static function table(Table $table): Table
     {
         return $table
@@ -60,6 +63,7 @@ class BibliothequeResource extends Resource
             ]);
     }
 
+    // Les pages de cet écran : seulement la liste (ni création ni modification).
     public static function getPages(): array
     {
         return [

@@ -7,6 +7,8 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /** A7, A9 : le réseau en un coup d'œil sur le tableau de bord. Le détail est dans /admin/reseau et /admin/textes-bannis. */
+// Un widget : un bloc du tableau de bord de /admin. StatsOverviewWidget affiche des cases chiffrées
+// (Stat::make(titre, valeur)). $sort : sa place sur la page.
 class EtatDuReseau extends StatsOverviewWidget
 {
     protected static ?int $sort = 2;
@@ -31,6 +33,7 @@ class EtatDuReseau extends StatsOverviewWidget
                 ->color($reseau['cles_changees'] > 0 ? 'danger' : 'success'),
             Stat::make('Textes bannis à examiner', $aExaminer)
                 ->description('relevés chez les pairs')
+                // route(nom) : l'adresse d'une route à partir de son nom ; la case devient un lien.
                 ->url(route('filament.admin.resources.textes-bannis.index'))
                 ->color($aExaminer > 0 ? 'warning' : 'success'),
         ];

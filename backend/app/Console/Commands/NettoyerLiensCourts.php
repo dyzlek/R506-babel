@@ -23,6 +23,7 @@ class NettoyerLiensCourts extends Command
 
     public function handle(): int
     {
+        // Un seul DELETE en SQL ; delete() renvoie le nombre de lignes effacées.
         $effaces = LienCourt::query()
             ->whereNull('user_id')
             ->where('expire_le', '<', now()->subDays(self::JOURS_GARDES))

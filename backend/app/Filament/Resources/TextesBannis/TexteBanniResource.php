@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
  * A5 déclarer un texte banni ou lever un bannissement ; A7 examiner les textes proposés par les autres
  * bibliothèques et décider. Le travail est dans App\Babel\Moderation ; l'écran ne fait que l'appeler.
  */
+// Un écran Filament pour le modèle TexteBanni (voir BibliothequeResource pour les propriétés).
 class TexteBanniResource extends Resource
 {
     protected static ?string $model = TexteBanni::class;
@@ -64,6 +65,8 @@ class TexteBanniResource extends Resource
                     StatutTexteBanni::Rejete->value => 'Rejeté ou levé',
                 ]),
             ])
+            // Un bouton en haut de la liste, qui ouvre un petit formulaire (schema) ; $data : ce qui y a été saisi.
+            // Moderation est injectée par Filament dans la fonction, comme dans un contrôleur.
             ->headerActions([
                 Action::make('declarer')
                     ->label('Déclarer un texte banni')

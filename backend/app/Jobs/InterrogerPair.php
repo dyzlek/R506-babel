@@ -26,9 +26,9 @@ class InterrogerPair implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 1;
+    public int $tries = 1; // nombre d'essais : un seul
 
-    public int $timeout = 15;
+    public int $timeout = 15; // secondes : au-delà, le worker arrête la tâche
 
     /** Seulement des valeurs simples : la tâche est sérialisée pour aller en file (jamais le moteur ni un client HTTP). */
     public function __construct(
@@ -40,6 +40,7 @@ class InterrogerPair implements ShouldQueue
 
     public function handle(ClientPair $client, RechercheReseau $recherches): void
     {
+        // findOrFail : la ligne de cet id, ou une exception si elle n'existe plus (alors failed() est appelée).
         $pair = Bibliotheque::query()->findOrFail($this->pairId);
 
         try {

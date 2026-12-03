@@ -14,6 +14,7 @@ use Illuminate\Auth\Events\Login;
  */
 class NoterDerniereConnexion
 {
+    // Un écouteur : Laravel appelle handle() à chaque événement Login, avec l'événement (qui porte le compte).
     public function handle(Login $event): void
     {
         $user = $event->user;

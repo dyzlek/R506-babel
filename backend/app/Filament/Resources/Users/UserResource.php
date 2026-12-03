@@ -15,6 +15,7 @@ use Filament\Tables\Table;
  * modifie ni le pseudo, ni l'email, ni le mot de passe d'un membre (M9 est l'affaire du membre).
  * Il filtre, suspend, rétablit, promeut ou supprime, par des actions sur chaque ligne.
  */
+// Un écran Filament pour le modèle User (voir BibliothequeResource). La table est dans Tables/UsersTable.php.
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;

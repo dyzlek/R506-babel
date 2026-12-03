@@ -18,6 +18,7 @@ use Illuminate\Foundation\Queue\Queueable;
  * Le moteur (via Moderation) est injecté dans handle(), jamais dans le constructeur : une tâche est
  * sérialisée pour aller en file, et le moteur refuse de l'être (il porte la clé).
  */
+// Une tâche en file : ReverifierPublications::dispatch() la range, « queue:work » l'exécute (handle()).
 class ReverifierPublications implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;

@@ -7,6 +7,7 @@ use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
 /** A11 : les chiffres en tête du tableau de bord. Le calcul est dans App\Babel\Statistiques. */
+// Un widget de cases chiffrées (voir EtatDuReseau). chart() ajoute une petite courbe sous le chiffre.
 class StatistiquesBibliotheque extends StatsOverviewWidget
 {
     protected static ?int $sort = 1;
