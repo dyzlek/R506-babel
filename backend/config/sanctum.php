@@ -15,17 +15,13 @@ return [
     'guard' => [],
 
     /*
-    |--------------------------------------------------------------------------
-    | Expiration Minutes
-    |--------------------------------------------------------------------------
-    |
-    | This value controls the number of minutes until an issued token will be
-    | considered expired. This will override any values set in the token's
-    | "expires_at" attribute, but first-party sessions are not affected.
-    |
+    | Durée de vie d'un jeton, en minutes : 30 jours, quelle que soit la façon de se connecter (mot de passe ou
+    | GitHub). Le contrat ne fixe pas de durée. Un jeton qui fuit (par exemple par l'adresse du retour de GitHub)
+    | ne vaut donc pas pour toujours ; au-delà, l'API répond 401 et le membre se reconnecte.
+    | Les jetons expirés sont effacés chaque nuit (sanctum:prune-expired, routes/console.php).
     */
 
-    'expiration' => null,
+    'expiration' => 60 * 24 * 30,
 
     /*
     |--------------------------------------------------------------------------
