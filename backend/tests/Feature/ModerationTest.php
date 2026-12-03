@@ -148,7 +148,7 @@ describe('A6 · B5 : la route des textes bannis, réservée au réseau', functio
             ->assertJsonPath('elements.0.texte', 'premier texte')
             ->assertJsonPath('elements.0.empreinte', $applique->empreinte);
 
-        expect($reponse->headers->get('Cache-Control'))->toContain('no-store');
+        expect($reponse->headers->get('Cache-Control'))->toBe('no-store');
     });
 });
 

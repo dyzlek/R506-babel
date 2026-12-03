@@ -83,7 +83,7 @@ describe('M11 : exporter', function () {
             ->assertJsonCount(1, 'annotations')
             ->assertJsonCount(1, 'recherches');
 
-        expect($reponse->headers->get('Cache-Control'))->toContain('no-store')
+        expect($reponse->headers->get('Cache-Control'))->toBe('no-store')
             ->and($reponse->getContent())->not->toContain('password')
             ->and($reponse->getContent())->not->toContain($this->membre->password);
     });

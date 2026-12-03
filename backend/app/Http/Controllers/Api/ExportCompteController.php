@@ -24,7 +24,7 @@ class ExportCompteController extends Controller
 {
     /**
      * Un fichier JSON à télécharger (Content-Disposition: attachment). Jamais en cache : ce sont des données
-     * personnelles (no-store).
+     * personnelles (no-store, posé par le middleware PasDeCache dans routes/api.php).
      */
     public function export(ExportCompte $export, #[CurrentUser] User $membre): JsonResponse
     {
@@ -32,8 +32,7 @@ class ExportCompteController extends Controller
 
         return response()
             ->json($export->pour($membre), 200, [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
-            ->header('Content-Disposition', 'attachment; filename="'.$fichier.'"')
-            ->header('Cache-Control', 'no-store');
+            ->header('Content-Disposition', 'attachment; filename="'.$fichier.'"');
     }
 
     /** 202 : les données sont là, mais les adresses d'ailleurs restent à convertir en tâche de fond. */

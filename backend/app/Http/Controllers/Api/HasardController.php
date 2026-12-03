@@ -19,7 +19,7 @@ class HasardController extends Controller
     {
         $page = new PageDesignee(Bibliotheque::locale()->identifiant, $hasard->auHasard());
 
-        // no-store : chaque appel doit tirer une nouvelle page, ni le navigateur ni un proxy ne la gardent.
-        return (new PageDesigneeResource($page))->response()->header('Cache-Control', 'no-store');
+        // Chaque appel doit tirer une nouvelle page : no-store, posé par le middleware PasDeCache (routes/api.php).
+        return (new PageDesigneeResource($page))->response();
     }
 }

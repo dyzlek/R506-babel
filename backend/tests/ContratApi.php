@@ -134,8 +134,8 @@ final class ContratApi
                 Assert::assertTrue($reponse->headers->has($entete), "$nom : l'en-tête $entete manque.");
             }
             if ($valeurFixe !== null) {
-                // « contient » : Symfony ajoute toujours « private » derrière « no-store ».
-                Assert::assertStringContainsString($valeurFixe, (string) $reponse->headers->get($entete), "$nom : en-tête $entete.");
+                // La valeur exacte : un pair qui compare nos en-têtes au contrat ferait de même (voir PasDeCache).
+                Assert::assertSame($valeurFixe, $reponse->headers->get($entete), "$nom : en-tête $entete.");
             }
         }
     }

@@ -58,7 +58,7 @@ it("met le jeton dans le fragment, jamais dans la partie de l'adresse envoyée a
 
     $reponse = $this->get('/auth/github/callback')
         ->assertHeader('Referrer-Policy', 'no-referrer');
-    expect((string) $reponse->headers->get('Cache-Control'))->toContain('no-store');
+    expect((string) $reponse->headers->get('Cache-Control'))->toBe('no-store');
     $adresse = (string) $reponse->headers->get('Location');
 
     // Tout ce qui suit « # » reste dans le navigateur : ni requête, ni journal, ni Referer.

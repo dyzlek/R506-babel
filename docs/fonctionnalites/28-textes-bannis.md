@@ -25,7 +25,7 @@ Le travail est dans **`App\Babel\Moderation`** :
 
 **Back-office** (`/admin/textes-bannis`) : déclarer (formulaire texte + motif), appliquer, lever ou rejeter, filtre par statut, badge du nombre de propositions en attente. Avant d'appliquer, la confirmation affiche l'aperçu (A7, étape 4 de la modération en réseau).
 
-**A6 · B5** : `GET /api/v1/textes-bannis`, la seule route de la porte réseau qui exige le **jeton réseau** (`Authorization: Bearer …`, middleware `ExigerJetonReseau`). Elle renvoie `{elements: […]}` avec nos textes **d'origine locale et appliqués**, en `Cache-Control: no-store`. Sans le bon jeton : 401 `ERR_INVALID_NETWORK_TOKEN` et `WWW-Authenticate: Bearer`. Le jeton d'un membre, même administrateur, ne suffit pas (un test le vérifie).
+**A6 · B5** : `GET /api/v1/textes-bannis`, la seule route de la porte réseau qui exige le **jeton réseau** (`Authorization: Bearer …`, middleware `ExigerJetonReseau`). Elle renvoie `{elements: […]}` avec nos textes **d'origine locale et appliqués**, en `Cache-Control: no-store` **exactement** (le contrat fixe cette valeur) : le middleware `PasDeCache` l'envoie telle quelle, alors que `->header('Cache-Control', 'no-store')` donnerait `no-store, private` (Symfony complète tout `Cache-Control` qui ne dit ni `public` ni `private`). Un pair qui compare nos en-têtes au contrat refuserait la seconde. Le même middleware sert à la page au hasard, à l'export et au retour de GitHub ; `tests/ContratApi.php` compare désormais la valeur exacte. Sans le bon jeton : 401 `ERR_INVALID_NETWORK_TOKEN` et `WWW-Authenticate: Bearer`. Le jeton d'un membre, même administrateur, ne suffit pas (un test le vérifie).
 
 ## Pourquoi
 
