@@ -47,7 +47,9 @@ php artisan test                     # sans npm ni build
 
 Le projet Laravel est dans `backend/` (le front Angular viendra dans `frontend/`). À la racine, `composer.json` ne fait que l'installer, et `artisan` relaie les commandes vers `backend/`. `composer install` lance `php artisan babel:preparer`, qui **n'écrase jamais rien** : il crée `.env` s'il manque, tire `APP_KEY` et `BABEL_KEY` si elles sont vides (une `BABEL_KEY` remplacée changerait le texte de toutes les adresses déjà partagées) et crée la base SQLite. `php artisan babel:verifier` doit finir par « Tout est prêt ».
 
-Pour voir le serveur : `php artisan serve`, puis http://localhost:8000 (accueil) et http://localhost:8000/admin (back-office). Pas de `npm` : le serveur n'a pas de front à construire. Le détail est dans [`backend/README.md`](backend/README.md).
+Pour voir le serveur : `php artisan serve`, puis http://localhost:8000 (accueil) et http://localhost:8000/admin (back-office). Pas de `npm` : le serveur n'a pas de front à construire.
+
+Sur un serveur ouvert, sans les comptes de démo (mot de passe « password ») : `php artisan migrate`, puis `php artisan babel:admin vous@exemple.fr --pseudo=vous` crée le premier administrateur (mot de passe demandé sans écho, deux fois) ou promeut un compte existant. Le détail est dans [`backend/README.md`](backend/README.md).
 
 > La clé `BABEL_KEY` ne se commite jamais. Seule son empreinte se publie.
 

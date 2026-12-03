@@ -9,7 +9,7 @@
 - Ressource **Comptes** (`app/Filament/Resources/Users/`), une seule page, la liste :
   - **A1** : colonnes pseudo, email, rôle, suspendu le, dernière connexion, créé le ; recherche par pseudo ou email ; filtres **rôle** et **suspendu** ;
   - **A2** : actions **Suspendre** (avec confirmation), **Rétablir**, **Supprimer** ;
-  - **A3** : action **Promouvoir admin**.
+  - **A3** : action **Promouvoir admin**. Le **premier** admin d'un serveur neuf se crée en ligne de commande : `php artisan babel:admin email --pseudo=…` (`app/Console/Commands/CreerAdministrateur.php`) crée le compte avec les règles de l'inscription, mot de passe demandé sans écho et jamais en argument (il resterait dans l'historique du terminal), ou promeut un compte existant.
 - Les actions appellent des méthodes du modèle : `User::suspendre()`, `retablir()`, `promouvoir()`.
 
 ## Pourquoi
