@@ -9,7 +9,9 @@ Toutes nos routes sous `/api/v1` sont dans le contrat. Le test « aucune de nos 
 **La connexion GitHub, choix de notre bibliothèque** (décision #4 du 18 novembre, validée par l'enseignant), n'ajoute pas de route à l'API. Le contrat impose des jetons Bearer, mais le retour de GitHub est une redirection du navigateur : on ne peut pas y répondre un jeton en JSON. Le serveur crée donc le jeton Sanctum et renvoie le navigateur vers le front, le jeton **dans le fragment** de l'adresse (`/connexion/github#jeton=…`) :
 
 - le navigateur n'envoie jamais le fragment à un serveur : le jeton ne finit ni dans un journal, ni dans un en-tête `Referer` ;
-- le front le lit, le garde, puis l'efface de l'adresse avec `history.replaceState` : il ne reste pas dans l'historique.
+- le front le lit, le garde, puis l'efface de l'adresse avec `history.replaceState` : il ne reste pas dans l'historique ;
+- la redirection porte `Cache-Control: no-store` et `Referrer-Policy: no-referrer` ;
+- comme tous nos jetons, il expire au bout de **30 jours** (`config/sanctum.php`, le contrat ne fixe pas de durée) : un jeton qui aurait fui ne vaut pas pour toujours. Expiré, il reçoit le 401 `ERR_UNAUTHENTICATED` du contrat (« jeton invalide ou révoqué »).
 
 Jusqu'au 2 décembre, le fragment portait un code de 60 secondes, que le front échangeait contre le jeton par `POST /app/auth/github`, une route hors contrat. Le code protégeait un peu mieux (une fuite ne vaut qu'une minute et une fois), mais coûtait une route que les autres bibliothèques n'ont pas. Effacer le fragment tout de suite couvre le risque principal, l'historique.
 

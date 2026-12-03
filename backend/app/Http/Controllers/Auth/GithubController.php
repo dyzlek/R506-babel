@@ -68,7 +68,10 @@ class GithubController extends Controller
         event(new Login('sanctum', $user, remember: false)); // NoterDerniereConnexion note la date (A1)
         $jeton = $user->createToken('application web')->plainTextToken;
 
-        return redirect()->away(config('app.frontend_url').'/connexion/github#jeton='.rawurlencode($jeton));
+        // Deux précautions de plus sur cette réponse : ne pas la garder en cache, et ne transmettre aucune adresse
+        // d'origine à la page suivante. Le jeton, lui, expire au bout de 30 jours (config/sanctum.php).
+        return redirect()->away(config('app.frontend_url').'/connexion/github#jeton='.rawurlencode($jeton))
+            ->withHeaders(['Cache-Control' => 'no-store', 'Referrer-Policy' => 'no-referrer']);
     }
 
     /**

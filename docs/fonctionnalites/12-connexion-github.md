@@ -23,6 +23,7 @@ Email + mot de passe **et** « Se connecter avec GitHub » (Socialite 5).
   1. au retour, le serveur crée un jeton Sanctum (`createToken`) et note la connexion (événement `Login`, A1) ;
   2. il renvoie le navigateur vers le front avec le jeton **dans le fragment** (`#jeton=…`). Le navigateur n'envoie jamais le fragment à un serveur : le jeton ne finit ni dans un journal, ni dans un en-tête `Referer` ;
   3. le front le lit, le range, puis l'efface de l'adresse (`history.replaceState`) : il ne reste pas dans l'historique.
+  Deux protections de plus : la redirection porte `Cache-Control: no-store` et `Referrer-Policy: no-referrer`, et tous nos jetons expirent au bout de 30 jours (`config/sanctum.php`, effacés chaque nuit par `sanctum:prune-expired`). Un jeton qui aurait fui ne vaut donc pas pour toujours.
   Pourquoi plus de code à échanger ? Un code de 60 s protégeait un peu mieux une fuite du fragment, mais demandait une route que le contrat n'a pas. Effacer le fragment tout de suite couvre le risque principal (l'historique), et l'API reste exactement celle du contrat.
 - Un pseudo GitHub va jusqu'à 39 caractères, le contrat s'arrête à 30 : il est raccourci, en gardant la place d'un nombre s'il est déjà pris.
 - *Si GitHub est en panne ?* Les comptes email + mot de passe se connectent toujours. Un compte GitHub peut aussi se choisir un mot de passe ([18](18-modifier-supprimer-compte.md)).

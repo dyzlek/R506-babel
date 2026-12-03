@@ -56,11 +56,27 @@ it('crée un membre au premier retour, et remet au front un jeton qui ouvre son 
 it("met le jeton dans le fragment, jamais dans la partie de l'adresse envoyée aux serveurs", function () {
     Socialite::fake('github', profilGithub());
 
-    $adresse = (string) $this->get('/auth/github/callback')->headers->get('Location');
+    $reponse = $this->get('/auth/github/callback')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+    expect((string) $reponse->headers->get('Cache-Control'))->toContain('no-store');
+    $adresse = (string) $reponse->headers->get('Location');
 
     // Tout ce qui suit « # » reste dans le navigateur : ni requête, ni journal, ni Referer.
     expect(parse_url($adresse, PHP_URL_QUERY))->toBeNull()
         ->and(parse_url($adresse, PHP_URL_FRAGMENT))->toStartWith('jeton=');
+});
+
+it("le jeton remis par GitHub n'ouvre plus le compte au bout de 30 jours", function () {
+    Socialite::fake('github', profilGithub());
+    $jeton = jetonDuRetour($this->get('/auth/github/callback'));
+
+    $this->travel(30)->days();
+    $this->travel(1)->minutes();
+    app('auth')->forgetGuards();
+
+    $this->withToken($jeton)->getJson('/api/v1/app/moi')
+        ->assertUnauthorized()
+        ->assertJsonPath('erreurs.0.code', 'ERR_UNAUTHENTICATED');
 });
 
 it('retrouve le membre par son identifiant GitHub, même si son email a changé', function () {

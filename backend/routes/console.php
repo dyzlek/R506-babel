@@ -21,3 +21,5 @@ Schedule::job(new ConvertirAdressesImportees)->everyTenMinutes();
 // appliqué pendant que la file était arrêtée. Puis effacer les liens courts de visiteurs expirés (règle 11).
 Schedule::job(new ReverifierPublications)->daily();
 Schedule::command('liens-courts:nettoyer')->daily();
+// Les jetons Sanctum expirés (30 jours, config/sanctum.php) : refusés dès l'expiration, effacés ici.
+Schedule::command('sanctum:prune-expired --hours=24')->daily();
