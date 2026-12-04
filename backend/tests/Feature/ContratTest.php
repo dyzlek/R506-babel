@@ -14,10 +14,12 @@ use Tests\ContratApi;
 const A_VENIR = [];
 
 /**
- * Nos routes en plus du contrat, chacune avec sa raison. Aucune : la connexion GitHub remet le jeton au front
- * dans le fragment de l'adresse, sans route à elle.
+ * Nos routes en plus du contrat, chacune avec sa raison. La connexion GitHub n'en a pas : elle remet le jeton au
+ * front dans le fragment de l'adresse. /api/broadcasting/auth n'est pas sous /api/v1, elle n'est donc pas ici.
  */
-const HORS_CONTRAT = [];
+const HORS_CONTRAT = [
+    'POST /app/ws-test', // cours WebSocket : envoie TestEvent au membre connecté, pour essayer Reverb et Echo
+];
 
 /**
  * Nos routes sous /api/v1, écrites comme dans le contrat mais sans le nom des paramètres : {collection} chez

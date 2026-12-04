@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\TestEvent;
 use App\Http\Controllers\Api\AnnotationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BibliothequeController;
@@ -23,10 +24,12 @@ use App\Http\Controllers\Api\SignalementController;
 use App\Http\Controllers\Api\TextesBannisReseauController;
 use App\Http\Controllers\Api\VoteController;
 use App\Http\Middleware\PasDeCache;
+use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
-| Les 55 routes du contrat commun (docs/contrat/openapi.yaml), sous /api/v1 (préfixe posé dans bootstrap/app.php).
+| Les 55 routes du contrat commun, plus la route d'essai du cours WebSocket (ws-test) (docs/contrat/openapi.yaml), sous /api/v1 (préfixe posé dans bootstrap/app.php).
 | Pas de session ni de CSRF : un membre s'identifie par son jeton (Authorization: Bearer …).
 |
 | Deux portes :
@@ -102,6 +105,17 @@ Route::name('api.')->group(function () {
         // M7 : PUT pose mon vote (idempotent), DELETE le retire.
         Route::put('pages/{adresse}/vote', [VoteController::class, 'update'])->name('pages.vote.update');
         Route::delete('pages/{adresse}/vote', [VoteController::class, 'destroy'])->name('pages.vote.destroy');
+
+        // Cours WebSocket : route d'essai, hors contrat (voir HORS_CONTRAT dans tests/Feature/ContratTest.php).
+        // Elle envoie TestEvent sur le channel privé du membre connecté, pour vérifier la chaîne de bout en bout :
+        // file d'attente → Reverb → Echo côté Angular. Les paramètres de dispatch() sont ceux du constructeur.
+        Route::post('ws-test', function (Request $request) {
+            /** @var User $membre auth:sanctum garantit qu'il y en a un */
+            $membre = $request->user();
+            TestEvent::dispatch($membre, 'Hello depuis Laravel !');
+
+            return response()->noContent();
+        })->middleware(['auth:sanctum', 'throttle:publications'])->name('ws-test');
 
         // Mon compte : toujours « moi », l'identité vient du jeton, jamais d'un id dans l'URL.
         Route::prefix('moi')->name('moi.')->group(function () {

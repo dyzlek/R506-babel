@@ -22,9 +22,19 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
+        // Pas de « channels: » ici : routes/channels.php est déclaré une seule fois, dans withBroadcasting().
         health: '/up',
         apiPrefix: 'api/v1', // le contrat commun sert tout sous /api/v1
+    )
+    // Temps réel (cours WebSocket). Pour rejoindre un channel privé, le front demande la permission à
+    // /broadcasting/auth. Par défaut, cette route vit dans le groupe « web » et lit la session : notre front
+    // s'authentifie par jeton Bearer, donc on la passe dans le groupe « api » avec auth:sanctum.
+    // Préfixe « api » et non « api/v1 » : la route devient /api/broadcasting/auth, hors de l'espace du contrat
+    // commun (rien à déclarer aux autres bibliothèques), mais toujours couverte par CORS (api/*) et par nos
+    // erreurs JSON ($surLApi). Même limite de débit que le reste de l'API (A10).
+    ->withBroadcasting(
+        __DIR__.'/../routes/channels.php',
+        ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum', 'throttle:api-publique']],
     )
     ->withMiddleware(function (Middleware $middleware) use ($surLApi): void {
         // L'API prend ce qu'elle reçoit, sans rien corriger. Par défaut, Laravel retire les espaces au bord des
